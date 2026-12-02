@@ -98,7 +98,7 @@ private val c1987Coefficients = doubleArrayOf(
     0.000651814, 0.00002373599
 )
 private val c1900Coefficients = doubleArrayOf(
-    -0.00002, 0.025184,
+    -0.00002, 0.000297, 0.025184,
     -0.181133, 0.553040, -0.861938,
     0.677066, -0.212591
 )

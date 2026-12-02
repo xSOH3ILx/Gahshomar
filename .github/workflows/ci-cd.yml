@@ -57,6 +57,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload Test Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload Debug APKs on Main Push
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
