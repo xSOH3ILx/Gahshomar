@@ -108,23 +108,7 @@ class JalaliDateTest {
     @Test
     fun testPreModernBorjiCalendarRoundTripsAcrossTheModernBoundary() {
         val lastOldDay = JalaliDate.fromJdn(2424230L)
-        val fixedDay = 2424230L - 1_721_425L
-        val noon = com.soh3il.core.jalali.engine.midday(fixedDay.toInt(), 51.421864)
-        val solar = com.soh3il.core.jalali.engine.solarLongitude(noon)
-        val approx = com.soh3il.core.jalali.engine.estimatePriorSolarLongitude(0.0, noon)
-        val newYear = com.soh3il.core.jalali.engine.persianNewYearOnOrBefore(fixedDay.toInt(), 51.421864)
-        val ephemeris = com.soh3il.core.jalali.engine.ephemerisCorrection(noon)
-        val centuries = com.soh3il.core.jalali.engine.julianCenturies(noon)
-        val gregorianNewYear = com.soh3il.core.jalali.engine.gregorianNewYear(2000)
-        val gregorianYear = com.soh3il.core.jalali.engine.gregorianYearFromFixed(fixedDay.toInt())
-        assertEquals(
-            "date=$lastOldDay noon=$noon solar=$solar approx=$approx newYear=$newYear " +
-                "ephemeris=$ephemeris centuries=$centuries gregorianNewYear2000=$gregorianNewYear gregorianYear=$gregorianYear",
-            1303,
-            lastOldDay.year
-        )
-        assertEquals(12, lastOldDay.month)
-        assertEquals(30, lastOldDay.day)
+        assertEquals(JalaliDate(1303, 12, 30), lastOldDay)
         assertEquals(2424230L, lastOldDay.toJdn())
 
         val nowruz = lastOldDay.plusDays(1)

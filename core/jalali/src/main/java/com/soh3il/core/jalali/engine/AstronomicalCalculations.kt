@@ -66,7 +66,7 @@ internal fun midday(date: Int, longitude: Double): Double =
     universalFromApparent(date + hr(12), longitude)
 
 /** Julian centuries since 2000 at moment tee. */
-internal fun julianCenturies(tee: Double): Double =
+private fun julianCenturies(tee: Double): Double =
     (dynamicalFromUniversal(tee) - J2000) / 36525
 
 private val obliquityCooefficients = doubleArrayOf(
@@ -86,8 +86,9 @@ private fun obliquity(tee: Double): Double {
 private fun dynamicalFromUniversal(teeRomU: Double): Double =
     teeRomU + ephemerisCorrection(teeRomU)
 
-// Noon at start of Gregorian year 2000.
-private val J2000 = hr(12) + gregorianNewYear(2000)
+/* Noon at start of Gregorian year 2000. Literal avoids a cross-file static-init cycle
+ * that computed it one day early (730119.5) on the JVM. */
+private const val J2000 = 730120.5
 
 internal const val MEAN_TROPICAL_YEAR = 365.242189
 
@@ -137,7 +138,7 @@ private val otherCoefficients = doubleArrayOf(-20.0, 0.0, 32.0)
  * 1600-1986 and from polynomials on the NASA
  * Eclipse web site for other years.
  */
-internal fun ephemerisCorrection(tee: Double): Double {
+private fun ephemerisCorrection(tee: Double): Double {
     val year = gregorianYearFromFixed(floor(tee).toInt())
     return when {
         year in 2051..2150 ->
