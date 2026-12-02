@@ -7,7 +7,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.jalali.JalaliDate
 import kotlin.math.min
@@ -17,7 +20,15 @@ import kotlin.math.min
  * each cell is drawn layer by layer (today/holiday circles, day number, dot
  * indicators) instead of using per-cell TextViews.
  */
-internal data class MonthCell(val day: Int, val isToday: Boolean, val isHoliday: Boolean, val hasReminder: Boolean)
+internal data class MonthCell(
+    val day: Int,
+    val isToday: Boolean,
+    val isHoliday: Boolean,
+    val hasReminder: Boolean,
+    val isOutsideMonth: Boolean = false,
+    val eventLabel: String? = null,
+    val eventColor: Int? = null,
+)
 
 internal class MonthGridPainter private constructor(    private val cellWidth: Float,
     private val cellHeight: Float,
@@ -27,7 +38,7 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
     private val circleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val circleStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = this@MonthGridPainter.typeface }
+    private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = this@MonthGridPainter.typeface }
     private val textBounds = Rect()
 
     companion object {
@@ -67,22 +78,39 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
     private fun drawCell(canvas: Canvas, cell: MonthCell, textScale: Float) {
         if (cell.day <= 0) return
         val cx = cellWidth / 2f
-        val cy = cellHeight / 2f
         val minSide = min(cellWidth, cellHeight)
-        val radius = minSide * 0.40f
+        val hasEvent = !cell.eventLabel.isNullOrBlank()
+
+        if (cell.isOutsideMonth) {
+            val number = cell.day.toPersianDigits()
+            textPaint.color = withAlpha(colors.secondary, if (colors.isDark) 105 else 125)
+            textPaint.textSize = (minSide * 0.30f * textScale).coerceAtLeast(1f)
+            textPaint.getTextBounds(number, 0, number.length, textBounds)
+            val textWidth = textPaint.measureText(number)
+            canvas.drawText(
+                number,
+                cx - textWidth / 2f,
+                cellHeight / 2f - textBounds.exactCenterY(),
+                textPaint,
+            )
+            return
+        }
+
+        val centerY = if (hasEvent) cellHeight * 0.31f else cellHeight / 2f
+        val radius = minSide * if (hasEvent) 0.255f else 0.40f
 
         if (cell.isToday) {
             circleFill.color = colors.accent
-            canvas.drawCircle(cx, cy, radius, circleFill)
+            canvas.drawCircle(cx, centerY, radius, circleFill)
         } else if (cell.isHoliday) {
             circleFill.color = withAlpha(colors.holidayContainer, if (colors.isDark) 135 else 175)
-            canvas.drawCircle(cx, cy, radius, circleFill)
+            canvas.drawCircle(cx, centerY, radius, circleFill)
             circleStroke.strokeWidth = (minSide * 0.03f).coerceAtLeast(1.5f)
             circleStroke.color = withAlpha(colors.holiday, if (colors.isDark) 95 else 75)
-            canvas.drawCircle(cx, cy, radius - circleStroke.strokeWidth / 2f, circleStroke)
-        } else if (cell.hasReminder) {
+            canvas.drawCircle(cx, centerY, radius - circleStroke.strokeWidth / 2f, circleStroke)
+        } else if (cell.hasReminder && !hasEvent) {
             circleFill.color = withAlpha(colors.accentContainer, if (colors.isDark) 115 else 145)
-            canvas.drawCircle(cx, cy, radius, circleFill)
+            canvas.drawCircle(cx, centerY, radius, circleFill)
         }
 
         val number = cell.day.toPersianDigits()
@@ -92,23 +120,61 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
             else -> colors.text
         }
         val dotRadius = (minSide * 0.058f).coerceAtLeast(1.2f)
-        // Cap glyph height inside the circle so scaled text never touches the rim or reminder dot.
-        val maxTextSize = radius * if (cell.hasReminder) 1.06f else 1.18f
-        textPaint.textSize = (minSide * 0.37f * textScale).coerceAtMost(maxTextSize)
+        val maxTextSize = radius * if (cell.hasReminder && !hasEvent) 1.06f else 1.18f
+        textPaint.textSize = (minSide * (if (hasEvent) 0.30f else 0.37f) * textScale).coerceAtMost(maxTextSize)
         textPaint.getTextBounds(number, 0, number.length, textBounds)
         val textWidth = textPaint.measureText(number)
-        val textCenterY = if (cell.hasReminder) cy - dotRadius * 1.1f else cy
-        canvas.drawText(number, cx - textWidth / 2f, textCenterY - textBounds.exactCenterY(), textPaint)
+        canvas.drawText(number, cx - textWidth / 2f, centerY - textBounds.exactCenterY(), textPaint)
 
-        if (cell.hasReminder) {
+        if (hasEvent) {
+            drawEventChip(canvas, cell, minSide)
+        } else if (cell.hasReminder) {
             dotPaint.color = when {
                 cell.isToday -> colors.onAccent
                 cell.isHoliday -> colors.holiday
                 else -> colors.accent
             }
-            val dotY = min(cy + radius * 0.74f, cellHeight - dotRadius * 1.4f)
+            val dotY = min(centerY + radius * 0.74f, cellHeight - dotRadius * 1.4f)
             canvas.drawCircle(cx, dotY, dotRadius, dotPaint)
         }
+    }
+
+    private fun drawEventChip(canvas: Canvas, cell: MonthCell, minSide: Float) {
+        val chipHeight = (minSide * 0.28f).coerceIn(10f, 14f)
+        val horizontalInset = (cellWidth * 0.05f).coerceAtLeast(1f)
+        val chipWidth = (cellWidth - horizontalInset * 2f).coerceAtLeast(1f)
+        val chipTop = cellHeight - chipHeight - (cellHeight * 0.06f).coerceAtLeast(2f)
+        val fill = cell.eventColor ?: colors.accent
+        circleFill.color = withAlpha(fill, if (colors.isDark) 235 else 220)
+        canvas.drawRoundRect(
+            horizontalInset,
+            chipTop,
+            horizontalInset + chipWidth,
+            chipTop + chipHeight,
+            chipHeight / 2f,
+            chipHeight / 2f,
+            circleFill,
+        )
+
+        textPaint.textSize = (chipHeight * 0.68f).coerceAtLeast(6f)
+        textPaint.color = if (ColorUtils.calculateLuminance(fill) > 0.55) {
+            android.graphics.Color.BLACK
+        } else {
+            android.graphics.Color.WHITE
+        }
+        val label = TextUtils.ellipsize(
+            cell.eventLabel ?: return,
+            textPaint,
+            (chipWidth - chipHeight * 0.5f).coerceAtLeast(1f),
+            TextUtils.TruncateAt.END,
+        ).toString()
+        textPaint.getTextBounds(label, 0, label.length, textBounds)
+        canvas.drawText(
+            label,
+            cellWidth / 2f - textPaint.measureText(label) / 2f,
+            chipTop + chipHeight / 2f - textBounds.exactCenterY(),
+            textPaint,
+        )
     }
 }
 

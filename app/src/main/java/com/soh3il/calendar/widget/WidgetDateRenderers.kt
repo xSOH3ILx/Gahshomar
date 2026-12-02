@@ -116,12 +116,18 @@ internal object WidgetDateRenderers {
         val month = options.monthJdn?.let(JalaliDate::fromJdn) ?: data.today
         val isCurrentMonth = month.year == data.today.year && month.month == data.today.month
         val first = JalaliDate(month.year, month.month, 1)
+        val last = first.plusDays(first.daysInMonth - 1L)
         val colors = WidgetSurface.palette(context, options)
-        val counts = if (options.showReminders) data.occurrences(first, first.daysInMonth).groupingBy { it.date }.eachCount() else emptyMap()
+        val occurrences = if (options.showReminders) data.occurrences(first, first.daysInMonth) else emptyList()
+        val counts = occurrences.groupingBy { it.date }.eachCount()
+        val eventsByDate = occurrences.groupBy { it.date }
         val rows = (first.dayOfWeek - 1 + first.daysInMonth + 6) / 7
         val warning = !IranianHolidays.hasOfficialLunarHolidays(first.year)
         val gridHeight = size.height - 80 - if (warning) 16 else 0
         val interactive = size.width - 20 >= 7 * 48 && gridHeight >= rows * 48
+        val showAdd = size.width >= 300f
+        val showEventLabels = options.showReminders && !options.hideTitles &&
+            size.width >= 320f && gridHeight / rows >= 44f
         val titleText = if (isCurrentMonth) {
             "${month.monthNameFa} ${month.year.toPersianDigits()}"
         } else {
@@ -136,8 +142,10 @@ internal object WidgetDateRenderers {
             )
             setViewVisibility(R.id.month_warning, if (warning) View.VISIBLE else View.GONE)
 
-            val titleWidthDp = (size.width - 180f).coerceAtLeast(48f)
+            val titleWidthDp = (size.width - (if (showAdd) 228f else 180f)).coerceAtLeast(48f)
             val titleDesired = if (isCurrentMonth) 16f else 15f
+            setTextViewText(R.id.month_subtitle, gregorianMonthRange(first, last))
+            setTextColor(R.id.month_subtitle, colors.secondary)
             if (isCurrentMonth) {
                 setViewVisibility(R.id.month_title_bg, View.GONE)
                 WidgetSurface.fittedText(context, this, R.id.month_title, titleText, colors.text, titleWidthDp, 36f, titleDesired, options, bold = true, minSp = 7.5f)
@@ -155,13 +163,21 @@ internal object WidgetDateRenderers {
             setOnClickPendingIntent(R.id.month_previous, WidgetProvider.monthAction(context, id, -1))
             setOnClickPendingIntent(R.id.month_next, WidgetProvider.monthAction(context, id, 1))
             setOnClickPendingIntent(R.id.month_title, WidgetProvider.monthAction(context, id, 0))
+            setViewVisibility(R.id.month_add_container, if (showAdd) View.VISIBLE else View.GONE)
+            if (showAdd) {
+                WidgetSurface.tint(this, R.id.month_add_bg, colors.surfaceContainerHigh)
+                WidgetSurface.tint(this, R.id.month_add, colors.accent)
+                setOnClickPendingIntent(
+                    R.id.month_add,
+                    WidgetNavigation.pending(context, id, WidgetDestination(data.today, add = true)),
+                )
+            }
             val colWidthDp = ((size.width - 20f) / 7f).coerceAtLeast(24f)
             val weekdaySp = WidgetSurface.fitText(context, "پ", colWidthDp, 20f, 12.5f * options.textScale, bold = true, minSp = 9f)
             for (index in 0..6) {
                 setTextColor(WidgetViewIds.weekdays[index], if (index == 6) colors.holiday else colors.secondary)
                 setTextViewTextSize(WidgetViewIds.weekdays[index], TypedValue.COMPLEX_UNIT_SP, weekdaySp)
             }
-            val holidayToday = data.today.month == month.month && data.today.year == month.year && data.today.day <= first.daysInMonth
             val density = context.resources.displayMetrics.density
             val (bitmapWidth, bitmapHeight) = boundedBitmapSize(
                 ((size.width - 20) * density).roundToInt(),
@@ -173,13 +189,22 @@ internal object WidgetDateRenderers {
                 heightPx = bitmapHeight,
                 rows = rows,
                 cells = List(rows * 7) { index ->
-                    val day = index - first.dayOfWeek + 2
-                    val date = if (day in 1..first.daysInMonth) JalaliDate(month.year, month.month, day) else null
+                    val date = first.plusDays((index - (first.dayOfWeek - 1)).toLong())
+                    val inMonth = date.year == month.year && date.month == month.month
+                    val dayEvents = if (inMonth) eventsByDate[date].orEmpty() else emptyList()
+                    val event = dayEvents.firstOrNull()
+                    val eventLabel = event?.let { first ->
+                        val extra = dayEvents.size - 1
+                        if (extra > 0) "${first.reminder.title} +${extra.toPersianDigits()}" else first.reminder.title
+                    }
                     MonthCell(
-                        day = date?.day ?: 0,
-                        isToday = date != null && holidayToday && date == data.today,
-                        isHoliday = date != null && (date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday }),
-                        hasReminder = (counts[date] ?: 0) > 0,
+                        day = date.day,
+                        isToday = date == data.today,
+                        isHoliday = inMonth && (date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday }),
+                        hasReminder = inMonth && (counts[date] ?: 0) > 0,
+                        isOutsideMonth = !inMonth,
+                        eventLabel = if (showEventLabels) eventLabel else null,
+                        eventColor = event?.reminder?.colorHex?.let(::parseWidgetColor),
                     )
                 },
                 colors = colors,
@@ -191,17 +216,16 @@ internal object WidgetDateRenderers {
             }
             if (interactive) {
                 for (row in 0 until rows) for (column in 0..6) {
-                    val day = row * 7 + column - first.dayOfWeek + 2
+                    val date = first.plusDays((row * 7 + column - (first.dayOfWeek - 1)).toLong())
                     val overlay = WidgetViewIds.monthCells[row * 7 + column]
-                    if (day in 1..first.daysInMonth) {
-                        val date = JalaliDate(month.year, month.month, day)
-                        val holiday = date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday }
-                        setContentDescription(overlay, description(date, data.today, holiday, counts[date] ?: 0))
-                        setOnClickPendingIntent(overlay, WidgetNavigation.pending(context, id, WidgetDestination(date)))
-                    } else {
-                        setContentDescription(overlay, "")
-                        setOnClickPendingIntent(overlay, null)
-                    }
+                    val inMonth = date.year == month.year && date.month == month.month
+                    val holiday = inMonth && (date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday })
+                    setContentDescription(
+                        overlay,
+                        if (inMonth) description(date, data.today, holiday, counts[date] ?: 0)
+                        else WidgetSurface.fullDate(date),
+                    )
+                    setOnClickPendingIntent(overlay, WidgetNavigation.pending(context, id, WidgetDestination(date)))
                 }
             }
         }
@@ -294,6 +318,23 @@ internal object WidgetDateRenderers {
     }
 
     fun time(hour: Int, minute: Int): String = "\u200E${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}".toPersianDigits()
+
+    private fun gregorianMonthRange(first: JalaliDate, last: JalaliDate): String {
+        val firstGregorian = DateConverter.fromJalali(first.year, first.month, first.day).gregorian
+        val lastGregorian = DateConverter.fromJalali(last.year, last.month, last.day).gregorian
+        val firstName = DateConverter.GREGORIAN_MONTHS_FA.getOrElse(firstGregorian.monthValue - 1) { "" }
+        val lastName = DateConverter.GREGORIAN_MONTHS_FA.getOrElse(lastGregorian.monthValue - 1) { "" }
+        return if (firstGregorian.year == lastGregorian.year && firstGregorian.monthValue == lastGregorian.monthValue) {
+            "$firstName ${firstGregorian.year.toPersianDigits()}"
+        } else if (firstGregorian.year == lastGregorian.year) {
+            "$firstName تا $lastName ${lastGregorian.year.toPersianDigits()}"
+        } else {
+            "$firstName ${firstGregorian.year.toPersianDigits()} تا $lastName ${lastGregorian.year.toPersianDigits()}"
+        }
+    }
+
+    private fun parseWidgetColor(value: String): Int? =
+        runCatching { android.graphics.Color.parseColor(value) }.getOrNull()
 
     private fun description(date: JalaliDate, today: JalaliDate, holiday: Boolean, count: Int): String = buildList {
         add(WidgetSurface.fullDate(date))
