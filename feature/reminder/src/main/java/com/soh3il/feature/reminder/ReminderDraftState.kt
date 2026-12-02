@@ -11,6 +11,8 @@ import com.soh3il.core.model.PreReminderUnit
 import com.soh3il.core.model.RecurrenceType
 import com.soh3il.core.model.Reminder
 
+private val PRESET_PRE_REMINDER_MINUTES = listOf(5, 10, 15, 30, 60, 1440, 2880)
+
 internal class ReminderDraftState(
     initialDate: JalaliDate,
     existingReminder: Reminder?,
@@ -31,10 +33,14 @@ internal class ReminderDraftState(
     var showCustomRecurrenceDialog by mutableStateOf(false)
     var recurrenceExpanded by mutableStateOf(false)
     var selectedPreReminderMinutes by mutableStateOf(
-        initialPreMinutes?.takeIf { it in listOf(15, 30, 60, 1440, 2880) }
-            ?: (if (existingReminder == null && (defaultPreReminderMinutes ?: -1) >= 0) defaultPreReminderMinutes else null)
+        initialPreMinutes?.takeIf { it in PRESET_PRE_REMINDER_MINUTES }
+            ?: (if (existingReminder == null && (defaultPreReminderMinutes ?: -1) > 0) defaultPreReminderMinutes else null)
     )
-    var customPreReminder by mutableStateOf(existingReminder?.preReminders?.firstOrNull()?.takeIf { it.toMinutes().toInt() !in listOf(15, 30, 60, 1440, 2880) })
+    var customPreReminder by mutableStateOf(
+        existingReminder?.preReminders?.firstOrNull()?.takeIf {
+            it.toMinutes() > 0 && it.toMinutes().toInt() !in PRESET_PRE_REMINDER_MINUTES
+        }
+    )
     var isCustomPreReminderSelected by mutableStateOf(customPreReminder != null)
     var showCustomPreReminderDialog by mutableStateOf(false)
     var preReminderExpanded by mutableStateOf(false)
@@ -42,10 +48,10 @@ internal class ReminderDraftState(
 
     fun preRemindersForSave(existingReminder: Reminder?): List<PreReminder> {
         val selected = when {
-            isCustomPreReminderSelected && customPreReminder != null -> {
+            isCustomPreReminderSelected && customPreReminder != null && customPreReminder!!.toMinutes() > 0 -> {
                 listOf(customPreReminder!!)
             }
-            selectedPreReminderMinutes != null -> {
+            selectedPreReminderMinutes != null && selectedPreReminderMinutes!! > 0 -> {
                 val mins = selectedPreReminderMinutes!!
                 when {
                     mins % 1440 == 0 -> listOf(PreReminder(mins / 1440, PreReminderUnit.DAYS))

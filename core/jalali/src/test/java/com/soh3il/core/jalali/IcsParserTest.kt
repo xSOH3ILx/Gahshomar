@@ -5,6 +5,7 @@ import com.soh3il.core.model.RecurrenceType
 import com.soh3il.core.model.Reminder
 import com.soh3il.core.model.ShortMonthPolicy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -131,6 +132,41 @@ class IcsParserTest {
             maxEvents = 5
         )
         assertEquals(5, imported.size)
+    }
+
+    @Test
+    fun testParameterizedSummaryDescriptionAndTriggerAreParsed() {
+        val ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART;TZID=Asia/Tehran:20250321T090000
+            SUMMARY;LANGUAGE=fa:جلسه کاری
+            DESCRIPTION;LANGUAGE=fa:توضیح جلسه
+            BEGIN:VALARM
+            ACTION:DISPLAY
+            TRIGGER;RELATED=START:-PT15M
+            END:VALARM
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent()
+
+        val imported = IcsParser.importFromIcsStream(
+            ByteArrayInputStream(ics.toByteArray(Charsets.UTF_8)),
+            strict = true
+        )
+
+        assertEquals(1, imported.size)
+        assertEquals("جلسه کاری", imported[0].title)
+        assertEquals("توضیح جلسه", imported[0].description)
+        assertEquals(15L, imported[0].preReminders.single().toMinutes())
+    }
+
+    @Test
+    fun testLineDenseFileIsRejectedBeforeItCanExhaustMemory() {
+        val newlineBomb = "\n".repeat(IcsParser.MAX_LINES + 1)
+        assertThrows(IllegalArgumentException::class.java) {
+            IcsParser.importFromIcsStream(ByteArrayInputStream(newlineBomb.toByteArray(Charsets.UTF_8)))
+        }
     }
 
     @Test

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,26 @@ import com.soh3il.core.jalali.DateConverter
 import com.soh3il.core.jalali.JalaliDate
 import java.time.LocalDate
 
+internal fun parseJalaliConversion(yearText: String, monthText: String, dayText: String): DateConverter.ConversionResult? {
+    val year = yearText.toIntStandardOrNull() ?: return null
+    val month = monthText.toIntStandardOrNull() ?: return null
+    val day = dayText.toIntStandardOrNull() ?: return null
+    if (year !in 1..9999 || month !in 1..12) return null
+    val maxDay = JalaliDate.getDaysInMonth(year, month)
+    if (day !in 1..maxDay) return null
+    return runCatching { DateConverter.fromJalali(year, month, day) }.getOrNull()
+}
+
+internal fun parseGregorianConversion(yearText: String, monthText: String, dayText: String): DateConverter.ConversionResult? {
+    val year = yearText.toIntStandardOrNull() ?: return null
+    val month = monthText.toIntStandardOrNull() ?: return null
+    val day = dayText.toIntStandardOrNull() ?: return null
+    if (year !in 1..9999 || month !in 1..12) return null
+    val maxDay = runCatching { java.time.YearMonth.of(year, month).lengthOfMonth() }.getOrNull() ?: return null
+    if (day !in 1..maxDay) return null
+    return runCatching { DateConverter.fromGregorian(year, month, day) }.getOrNull()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateConverterDialog(
@@ -56,32 +77,22 @@ fun DateConverterDialog(
     val todayJ = remember { JalaliDate.now() }
     val todayG = remember { LocalDate.now(JalaliDate.TEHRAN_ZONE) }
 
-    var mode by remember { mutableIntStateOf(0) } // 0=From Jalali, 1=From Gregorian
+    var mode by rememberSaveable { mutableIntStateOf(0) } // 0=From Jalali, 1=From Gregorian
 
-    var jYear by remember { mutableStateOf(todayJ.year.toString()) }
-    var jMonth by remember { mutableStateOf(todayJ.month.toString()) }
-    var jDay by remember { mutableStateOf(todayJ.day.toString()) }
+    var jYear by rememberSaveable { mutableStateOf(todayJ.year.toString()) }
+    var jMonth by rememberSaveable { mutableStateOf(todayJ.month.toString()) }
+    var jDay by rememberSaveable { mutableStateOf(todayJ.day.toString()) }
 
-    var gYear by remember { mutableStateOf(todayG.year.toString()) }
-    var gMonth by remember { mutableStateOf(todayG.monthValue.toString()) }
-    var gDay by remember { mutableStateOf(todayG.dayOfMonth.toString()) }
+    var gYear by rememberSaveable { mutableStateOf(todayG.year.toString()) }
+    var gMonth by rememberSaveable { mutableStateOf(todayG.monthValue.toString()) }
+    var gDay by rememberSaveable { mutableStateOf(todayG.dayOfMonth.toString()) }
 
     val conversionResult = remember(mode, jYear, jMonth, jDay, gYear, gMonth, gDay) {
-        runCatching {
-            if (mode == 0) {
-                val y = jYear.toIntStandardOrNull() ?: todayJ.year
-                val m = (jMonth.toIntStandardOrNull() ?: todayJ.month).coerceIn(1, 12)
-                val maxD = JalaliDate.getDaysInMonth(y, m)
-                val d = (jDay.toIntStandardOrNull() ?: todayJ.day).coerceIn(1, maxD)
-                DateConverter.fromJalali(y, m, d)
-            } else {
-                val y = gYear.toIntStandardOrNull() ?: todayG.year
-                val m = (gMonth.toIntStandardOrNull() ?: todayG.monthValue).coerceIn(1, 12)
-                val maxD = runCatching { LocalDate.of(y, m, 1).lengthOfMonth() }.getOrDefault(31)
-                val d = (gDay.toIntStandardOrNull() ?: todayG.dayOfMonth).coerceIn(1, maxD)
-                DateConverter.fromGregorian(y, m, d)
-            }
-        }.getOrNull()
+        if (mode == 0) {
+            parseJalaliConversion(jYear, jMonth, jDay)
+        } else {
+            parseGregorianConversion(gYear, gMonth, gDay)
+        }
     }
 
     AlertDialog(
@@ -191,6 +202,7 @@ fun DateConverterDialog(
                             onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) gDay = s },
                             label = { Text("روز") },
                             modifier = Modifier.weight(1f),
+                            visualTransformation = PersianDigitVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true
                         )
@@ -199,6 +211,7 @@ fun DateConverterDialog(
                             onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) gMonth = s },
                             label = { Text("ماه") },
                             modifier = Modifier.weight(1f),
+                            visualTransformation = PersianDigitVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true
                         )
@@ -207,6 +220,7 @@ fun DateConverterDialog(
                             onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 4 && s.all { c -> c.isDigit() }) gYear = s },
                             label = { Text("سال") },
                             modifier = Modifier.weight(1.5f),
+                            visualTransformation = PersianDigitVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true
                         )
@@ -306,7 +320,7 @@ fun DateConverterDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("فاصله تا امروز:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(conversionResult.relativeDescriptionFa, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                Text(conversionResult.relativeDescriptionFa.toPersianDigits(), fontWeight = FontWeight.Medium, fontSize = 12.sp)
                             }
                         }
                     }

@@ -69,6 +69,8 @@ fun ReminderPreNotificationSection(
         ) {
             val preOptions = listOf(
                 null to "بدون پیش‌یادآور",
+                5 to "۵ دقیقه قبل",
+                10 to "۱۰ دقیقه قبل",
                 15 to "۱۵ دقیقه قبل",
                 30 to "۳۰ دقیقه قبل",
                 60 to "۱ ساعت قبل",

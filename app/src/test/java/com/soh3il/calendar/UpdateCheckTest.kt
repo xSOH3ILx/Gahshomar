@@ -36,6 +36,15 @@ class UpdateCheckTest {
             } }
         }
     }
+    @Test fun nullChangelogUsesThePersianFallback() = runBlocking {
+        val result = UpdateChecker.checkForUpdates("1.4.0") { request ->
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
+                .body("{\"tag_name\":\"v1.5.0\",\"html_url\":\"https://github.com/xSOH3ILx/Gahshomar/releases/tag/v1.5.0\",\"body\":null}".toResponseBody()).build()
+        }
+        assertNotEquals("null", result.changelog)
+        assertTrue(result.changelog.isNotBlank())
+    }
+
     @Test fun validEqualVersionIsAConfirmedNoUpdateResult() = runBlocking {
         val result = UpdateChecker.checkForUpdates("1.4.0") { request ->
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")

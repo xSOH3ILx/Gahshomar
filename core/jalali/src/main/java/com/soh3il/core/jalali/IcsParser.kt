@@ -18,6 +18,7 @@ object IcsParser {
 
     const val MAX_EVENTS = 5_000
     const val MAX_STREAM_BYTES = 10 * 1024 * 1024L // 10MB limit
+    const val MAX_LINES = 200_000 // bounds line-count amplification inside the byte limit
 
     /**
      * صدور رویدادها در قالب فایل استاندارد جهانی iCalendar (RFC 5545)
@@ -94,7 +95,6 @@ object IcsParser {
     // Preserve historical Tehran DST transitions for external iCalendar consumers.
     private fun appendTehranTimeZone(sb: StringBuilder) {
         val rules = ZoneId.of("Asia/Tehran").rules
-        require(rules.transitionRules.isEmpty()) { "قواعد آیندهٔ منطقهٔ زمانی برای خروجی پشتیبانی نمی‌شود" }
         val transitions = rules.transitions
         val initial = transitions.firstOrNull()?.offsetBefore ?: rules.getOffset(Instant.EPOCH)
         val format = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
@@ -130,8 +130,11 @@ object IcsParser {
         val reader = IcsBoundedInputStream(inputStream, MAX_STREAM_BYTES).bufferedReader(Charsets.UTF_8)
         val unfoldedLines = mutableListOf<String>()
         var currentBuilder: StringBuilder? = null
+        var lineCount = 0
 
         for (rawLine in reader.lineSequence()) {
+            lineCount++
+            require(lineCount <= MAX_LINES) { "تعداد خطوط فایل تقویم فراتر از سقف مجاز است" }
             if (rawLine.startsWith(" ") || rawLine.startsWith("\t")) {
                 currentBuilder?.append(rawLine.substring(1))
             } else {
@@ -210,16 +213,25 @@ object IcsParser {
                 inAlarm = false
             } else if (inEvent) {
                 if (inAlarm) {
-                    if (trimmed.startsWith("TRIGGER:", ignoreCase = true)) {
-                        val triggerStr = trimmed.substring(8).trim()
-                        currentPreReminders.add(IcsAlarmDuration.parse(triggerStr))
+                    if (trimmed.startsWith("TRIGGER:", ignoreCase = true) ||
+                        trimmed.startsWith("TRIGGER;", ignoreCase = true)) {
+                        val parameters = trimmed.substringBefore(":").split(";").drop(1)
+                        val unsupported = parameters.any {
+                            it.equals("RELATED=END", ignoreCase = true) ||
+                                it.startsWith("VALUE=DATE-TIME", ignoreCase = true)
+                        }
+                        if (!unsupported) {
+                            currentPreReminders.add(IcsAlarmDuration.parse(trimmed.substringAfter(":").trim()))
+                        }
                     }
                 } else {
                     when {
-                        trimmed.startsWith("SUMMARY:", ignoreCase = true) ->
-                            currentSummary = unescapeIcs(trimmed.substring(8))
-                        trimmed.startsWith("DESCRIPTION:", ignoreCase = true) ->
-                            currentDescription = unescapeIcs(trimmed.substring(12))
+                        trimmed.startsWith("SUMMARY:", ignoreCase = true) ||
+                            trimmed.startsWith("SUMMARY;", ignoreCase = true) ->
+                            currentSummary = unescapeIcs(trimmed.substringAfter(":"))
+                        trimmed.startsWith("DESCRIPTION:", ignoreCase = true) ||
+                            trimmed.startsWith("DESCRIPTION;", ignoreCase = true) ->
+                            currentDescription = unescapeIcs(trimmed.substringAfter(":"))
                         trimmed.startsWith("DTSTART:", ignoreCase = true) -> {
                             currentDtStart = trimmed.substring(8)
                             currentDtStartIsUtc = currentDtStart.endsWith("Z", ignoreCase = true)

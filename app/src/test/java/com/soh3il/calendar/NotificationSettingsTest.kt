@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.net.Uri
 import com.soh3il.core.database.preferences.UserPreferences
+import com.soh3il.core.scheduler.AlarmScheduler
 import com.soh3il.core.scheduler.NotificationHelper
 import com.soh3il.core.scheduler.PersistentNotificationHelper
 import org.junit.Assert.*
@@ -145,6 +146,24 @@ class NotificationSettingsTest {
         assertFalse(UserPreferences.isQuietPeriodActive(context, 15 * 60))
     }
 
+    @Test fun quietHoursPostThroughADedicatedSilentChannel() {
+        shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        UserPreferences.setQuietHoursEnabled(context, true)
+        UserPreferences.setQuietStartMinute(context, 0)
+        UserPreferences.setQuietEndMinute(context, 24 * 60)
+
+        val reminderId = 4242L
+        assertTrue(NotificationHelper.showReminderNotification(context, reminderId, "quiet", ""))
+
+        val notification = manager.activeNotifications
+            .single { it.id == AlarmScheduler.computeAlarmRequestCode(reminderId, 0) }
+            .notification
+        assertEquals(NotificationHelper.SILENT_CHANNEL_ID, notification.channelId)
+        val channel = requireNotNull(manager.getNotificationChannel(NotificationHelper.SILENT_CHANNEL_ID))
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
+    }
+
     @Test fun newPreferenceAccessorsPersistAndDefaultCorrectly() {
         assertEquals(10, UserPreferences.getSnoozeMinutes(context))
         UserPreferences.setSnoozeMinutes(context, 15)
@@ -162,10 +181,6 @@ class NotificationSettingsTest {
         val now = 1700000000000L
         UserPreferences.setAutoBackupLastAt(context, now)
         assertEquals(now, UserPreferences.getAutoBackupLastAt(context))
-
-        assertEquals("JALALI", UserPreferences.getDefaultCalendar(context))
-        UserPreferences.setDefaultCalendar(context, "GREGORIAN")
-        assertEquals("GREGORIAN", UserPreferences.getDefaultCalendar(context))
 
         assertEquals("SYSTEM", UserPreferences.getWidgetTheme(context))
         UserPreferences.setWidgetTheme(context, "DARK")

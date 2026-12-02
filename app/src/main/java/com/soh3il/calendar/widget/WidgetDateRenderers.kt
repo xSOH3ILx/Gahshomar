@@ -163,10 +163,14 @@ internal object WidgetDateRenderers {
             }
             val holidayToday = data.today.month == month.month && data.today.year == month.year && data.today.day <= first.daysInMonth
             val density = context.resources.displayMetrics.density
+            val (bitmapWidth, bitmapHeight) = boundedBitmapSize(
+                ((size.width - 20) * density).roundToInt(),
+                (gridHeight * density).roundToInt()
+            )
             val bitmap = MonthGridPainter.render(
                 context = context,
-                widthPx = ((size.width - 20) * density).roundToInt(),
-                heightPx = (gridHeight * density).roundToInt(),
+                widthPx = bitmapWidth,
+                heightPx = bitmapHeight,
                 rows = rows,
                 cells = List(rows * 7) { index ->
                     val day = index - first.dayOfWeek + 2
@@ -182,7 +186,9 @@ internal object WidgetDateRenderers {
                 textScale = options.textScale,
             )
             setImageViewBitmap(R.id.month_grid_canvas, bitmap)
-            for (row in 0 until rows) setViewVisibility(WidgetViewIds.monthRows[row], if (interactive) View.VISIBLE else View.GONE)
+            for (row in WidgetViewIds.monthRows.indices) {
+                setViewVisibility(WidgetViewIds.monthRows[row], if (interactive && row < rows) View.VISIBLE else View.GONE)
+            }
             if (interactive) {
                 for (row in 0 until rows) for (column in 0..6) {
                     val day = row * 7 + column - first.dayOfWeek + 2
@@ -248,10 +254,14 @@ internal object WidgetDateRenderers {
                 setTextViewTextSize(WidgetViewIds.weekWeekdays[index], TypedValue.COMPLEX_UNIT_SP, weekdaySp)
             }
             val density = context.resources.displayMetrics.density
+            val (bitmapWidth, bitmapHeight) = boundedBitmapSize(
+                ((size.width - 20) * density).roundToInt(),
+                (gridHeight * density).roundToInt()
+            )
             val bitmap = MonthGridPainter.render(
                 context = context,
-                widthPx = ((size.width - 20) * density).roundToInt(),
-                heightPx = (gridHeight * density).roundToInt(),
+                widthPx = bitmapWidth,
+                heightPx = bitmapHeight,
                 rows = 1,
                 cells = (0..6).map { offset ->
                     val date = first.plusDays(offset.toLong())

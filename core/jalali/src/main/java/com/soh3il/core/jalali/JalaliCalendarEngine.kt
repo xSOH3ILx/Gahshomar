@@ -17,18 +17,22 @@ internal object JalaliCalendarEngine {
     private const val MODERN_FIRST_YEAR = 1304
     private const val MODERN_LAST_YEAR = 1498
 
-    fun isLeap(year: Int): Boolean =
-        if (year in MODERN_FIRST_YEAR..MODERN_LAST_YEAR) {
-            LookupTableConverter.isLeap(year)
-        } else {
-            com.soh3il.core.jalali.engine.persianLeapYear(year, 52.5)
-        }
+    fun isLeap(year: Int): Boolean = when {
+        year < MODERN_FIRST_YEAR -> com.soh3il.core.jalali.engine.persianBorjiLeapYear(year)
+        year <= MODERN_LAST_YEAR -> LookupTableConverter.isLeap(year)
+        else -> com.soh3il.core.jalali.engine.persianLeapYear(year, 52.5)
+    }
 
-    fun daysInMonth(year: Int, month: Int): Int = when (month) {
-        in 1..6 -> 31
-        in 7..11 -> 30
-        12 -> if (isLeap(year)) 30 else 29
-        else -> throw IllegalArgumentException("ماه نامعتبر: $month")
+    fun daysInMonth(year: Int, month: Int): Int {
+        if (month !in 1..12) throw IllegalArgumentException("ماه نامعتبر: $month")
+        if (year < MODERN_FIRST_YEAR) {
+            return com.soh3il.core.jalali.engine.persianBorjiDaysInMonth(year, month)
+        }
+        return when (month) {
+            in 1..6 -> 31
+            in 7..11 -> 30
+            else -> if (isLeap(year)) 30 else 29
+        }
     }
 
     fun toJdn(year: Int, month: Int, day: Int): Long =

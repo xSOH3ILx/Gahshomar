@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var notificationReminderId by mutableStateOf<Long?>(null)
 
     private var integrationRefreshVersion by mutableStateOf(0)
+    private var calendarSyncAfterGrant by mutableStateOf(false)
 
     private val requestContactsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -58,7 +59,10 @@ class MainActivity : ComponentActivity() {
         }
 
     private val requestCalendarPermissions =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+            val granted = grants[Manifest.permission.READ_CALENDAR] == true &&
+                grants[Manifest.permission.WRITE_CALENDAR] == true
+            if (granted) calendarSyncAfterGrant = true
             integrationRefreshVersion++
         }
 
@@ -143,7 +147,12 @@ class MainActivity : ComponentActivity() {
                 var currentTab by rememberSaveable { mutableStateOf(0) } // 0=Calendar, 1=Settings
                 var showAddSheet by rememberSaveable { mutableStateOf(false) }
                 var savingReminder by remember { mutableStateOf(false) }
-                val syncCalendar = rememberCalendarSyncAction(context, db) {
+                val syncCalendar = rememberCalendarSyncAction(
+                    context = context,
+                    db = db,
+                    autoStart = calendarSyncAfterGrant,
+                    onAutoStartConsumed = { calendarSyncAfterGrant = false }
+                ) {
                     requestCalendarPermissions.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
                 }
                 var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
@@ -209,10 +218,12 @@ class MainActivity : ComponentActivity() {
 
                 // Update persistent notification, Home Screen Widget, and Live Launcher Icon
                 androidx.compose.runtime.LaunchedEffect(remindersState) {
-                    if (remindersState == null) com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(context)
-                    else com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(context, reminders)
-                    com.soh3il.core.scheduler.LiveIconHelper.updateLiveIcon(context)
-                    com.soh3il.core.scheduler.MidnightScheduler.scheduleMidnightAlarm(context)
+                    withContext(Dispatchers.IO) {
+                        if (remindersState == null) com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(context)
+                        else com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(context, reminders)
+                        com.soh3il.core.scheduler.LiveIconHelper.updateLiveIcon(context)
+                        com.soh3il.core.scheduler.MidnightScheduler.scheduleMidnightAlarm(context)
+                    }
                 }
 
                 // Check if opened from notification or app shortcut
@@ -277,6 +288,7 @@ class MainActivity : ComponentActivity() {
                                 1 -> SettingsScreen(
                                     openDateConverterRequested = openConverterTrigger,
                                     onDateConverterRequestHandled = { openConverterTrigger = false },
+                                    refreshVersion = integrationRefreshVersion,
                                     onWidgetsClick = { showWidgetPicker = true },
                                     currentTheme = currentTheme,
                                     onThemeSelected = {
@@ -315,9 +327,6 @@ class MainActivity : ComponentActivity() {
                                                 com.soh3il.core.scheduler.IcsHelper.runAutoBackupIfNeeded(this@MainActivity, reminders)
                                             }
                                         }
-                                    },
-                                    onDefaultCalendarSelected = { name ->
-                                        UserPreferences.setDefaultCalendar(this@MainActivity, name)
                                     },
                                     onImportIcsUri = { uri ->
                                         coroutineScope.launch(Dispatchers.IO) {

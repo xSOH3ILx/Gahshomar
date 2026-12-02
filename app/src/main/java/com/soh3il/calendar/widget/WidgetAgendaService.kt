@@ -18,10 +18,14 @@ class WidgetAgendaService : RemoteViewsService() {
         override fun onCreate() = Unit
         override fun onDestroy() { rows = emptyList() }
         override fun onDataSetChanged() {
-            if (WidgetKind.forId(applicationContext, id) != WidgetKind.AGENDA) return
+            if (id > 0 && WidgetKind.forId(applicationContext, id) != WidgetKind.AGENDA) return
             try {
                 options = WidgetOptionsStore.read(applicationContext, id)
-                val data = runBlocking { WidgetUpdates.collectionSnapshot(applicationContext) }
+                val data = if (id <= 0) {
+                    WidgetSnapshot.preview()
+                } else {
+                    runBlocking { WidgetUpdates.collectionSnapshot(applicationContext) }
+                }
                 rows = WidgetAgendaRenderer.rows(data, options)
             } catch (error: CancellationException) {
                 throw error

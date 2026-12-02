@@ -141,7 +141,6 @@ object UserPreferences {
     private const val KEY_QUIET_END_MINUTE = "pref_quiet_end_minute"
     private const val KEY_AUTO_BACKUP_ENABLED = "pref_auto_backup_enabled"
     private const val KEY_AUTO_BACKUP_LAST = "pref_auto_backup_last"
-    private const val KEY_DEFAULT_CALENDAR = "pref_default_calendar"
     private const val KEY_WIDGET_THEME = "pref_widget_theme"
 
     val SNOOZE_OPTIONS_MINUTES = listOf(5, 10, 15, 30, 60)
@@ -195,13 +194,6 @@ object UserPreferences {
 
     fun setAutoBackupLastAt(context: Context, epochMillis: Long) {
         getPrefs(context).edit().putLong(KEY_AUTO_BACKUP_LAST, epochMillis).apply()
-    }
-
-    fun getDefaultCalendar(context: Context): String =
-        getPrefs(context).getString(KEY_DEFAULT_CALENDAR, "JALALI") ?: "JALALI"
-
-    fun setDefaultCalendar(context: Context, calendarName: String) {
-        getPrefs(context).edit().putString(KEY_DEFAULT_CALENDAR, calendarName).apply()
     }
 
     fun getWidgetTheme(context: Context): String =

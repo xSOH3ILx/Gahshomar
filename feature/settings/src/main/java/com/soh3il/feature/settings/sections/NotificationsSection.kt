@@ -320,7 +320,6 @@ fun NotificationsSection(
                     onCheckedChange = { enabled ->
                         quietEnabled = enabled
                         UserPreferences.setQuietHoursEnabled(context, enabled)
-                        NotificationHelper.refreshChannelsForQuietHours(context)
                     }
                 )
 

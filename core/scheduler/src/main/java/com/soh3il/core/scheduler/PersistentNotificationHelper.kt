@@ -95,7 +95,6 @@ object PersistentNotificationHelper {
             enableVibration(false)
             enableLights(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setBypassDnd(true)
         }
         notificationManager.createNotificationChannel(channel)
     }

@@ -106,6 +106,22 @@ class JalaliDateTest {
     }
 
     @Test
+    fun testPreModernBorjiCalendarRoundTripsAcrossTheModernBoundary() {
+        val lastOldDay = JalaliDate.fromJdn(2424230L)
+        assertEquals(1303, lastOldDay.year)
+        assertEquals(12, lastOldDay.month)
+        assertEquals(30, lastOldDay.day)
+        assertEquals(2424230L, lastOldDay.toJdn())
+
+        val nowruz = lastOldDay.plusDays(1)
+        assertEquals(JalaliDate(1304, 1, 1), nowruz)
+
+        for (jdn in 2424100L..2424231L) {
+            assertEquals("JDN $jdn must round-trip", jdn, JalaliDate.fromJdn(jdn).toJdn())
+        }
+    }
+
+    @Test
     fun testCanonicalEngineModernEraBoundary() {
         assertTrue(JalaliDate.isLeap(1498))
         assertEquals(30, JalaliDate.getDaysInMonth(1498, 12))

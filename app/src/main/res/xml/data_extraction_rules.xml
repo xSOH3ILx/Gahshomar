@@ -8,6 +8,8 @@
         <exclude domain="sharedpref" path="pending_snoozes.xml" />
         <exclude domain="sharedpref" path="scheduled_main_alarms.xml" />
         <exclude domain="sharedpref" path="alarm_identity_migration.xml" />
+        <exclude domain="file" path="last_crash.log" />
+        <exclude domain="file" path="previous_crash.log" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="pending_snoozes.xml" />

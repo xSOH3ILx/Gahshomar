@@ -13,12 +13,17 @@ internal fun buildAgendaItems(today: JalaliDate, reminders: List<Reminder>, addi
     val tomorrow = today.plusDays(1)
 
     val searching = normalizedQuery.isNotEmpty() || selectedCategoryColor != null
+    val categoryOnly = selectedCategoryColor != null && normalizedQuery.isEmpty()
     val startOffset = if (searching) -365 else 0
     val endOffset = if (searching) 730 else 45
+    val occasionCache = HashMap<Int, List<Occasion>>()
     for (i in startOffset..endOffset) {
         val date = today.plusDays(i.toLong())
         val dateStr = date.format("YYYY-MM-DD")
-        val monthOccasions = IranianHolidays.getOccasionsForMonth(date.year, date.month)
+        val monthKey = date.year * 12 + date.month
+        val monthOccasions = occasionCache.getOrPut(monthKey) {
+            IranianHolidays.getOccasionsForMonth(date.year, date.month)
+        }
         var dayOccasions = (monthOccasions + additionalOccasions).filter { it.jalaliDate == dateStr }
             .distinctBy { it.id }
 
@@ -41,7 +46,7 @@ internal fun buildAgendaItems(today: JalaliDate, reminders: List<Reminder>, addi
         }
 
         // Only show days that have reminders, occasions, or (if no search) are today/tomorrow
-        if (dayReminders.isNotEmpty() || dayOccasions.isNotEmpty() || (!searching && i in 0..2)) {
+        if (dayReminders.isNotEmpty() || (!categoryOnly && dayOccasions.isNotEmpty()) || (!searching && i in 0..2)) {
             list.add(
                 AgendaDayItem(
                     date = date,

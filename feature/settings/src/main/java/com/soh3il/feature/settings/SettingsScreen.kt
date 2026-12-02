@@ -71,7 +71,6 @@ fun SettingsScreen(
     onPersistentNotificationToggled: ((Boolean) -> Unit)? = null,
     onExportIcsClick: (() -> Unit)? = null,
     onAutoBackupToggled: ((Boolean) -> Unit)? = null,
-    onDefaultCalendarSelected: ((String) -> Unit)? = null,
     onImportIcsUri: ((Uri) -> Unit)? = null,
     onSyncCalendarClick: (() -> Unit)? = null,
     contactBirthdaysEnabled: Boolean = false,
@@ -80,7 +79,8 @@ fun SettingsScreen(
     onBackClick: (() -> Unit)? = null,
     onWidgetsClick: (() -> Unit)? = null,
     openDateConverterRequested: Boolean = false,
-    onDateConverterRequestHandled: () -> Unit = {}
+    onDateConverterRequestHandled: () -> Unit = {},
+    refreshVersion: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -177,7 +177,7 @@ fun SettingsScreen(
     }
 
     val powerManager = remember(context) { context.getSystemService(Context.POWER_SERVICE) as? PowerManager }
-    val isIgnoringBattery = remember(context) {
+    val isIgnoringBattery = remember(context, refreshVersion) {
         powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true
     }
 
@@ -298,7 +298,6 @@ fun SettingsScreen(
             onWidgetsClick = onWidgetsClick,
             onExportIcsClick = onExportIcsClick,
             onAutoBackupToggled = onAutoBackupToggled,
-            onDefaultCalendarSelected = onDefaultCalendarSelected,
             importIcsLauncher = importIcsLauncher,
             onSyncCalendarClick = onSyncCalendarClick
         )

@@ -31,8 +31,9 @@ object AlarmScheduler {
     /**
      * Deterministic collision-free request code and notification ID generator.
      * The reminder id occupies the low 20 bits and the offset/slot the high bits,
-     * so distinct pairs never share a code. The result is always >= 0x100000,
-     * which also keeps it clear of the fixed persistent-notification ids (2001/2002).
+     * so distinct ordinary pairs never share a code. Snooze uses displacement 0,
+     * so only its low 20 bits remain; callers must keep using the data URI/tag as
+     * the canonical identity (as alarm and notification call sites do).
      */
     fun computeAlarmRequestCode(reminderId: Long, preOffsetMinutes: Int): Int {
         val displacement = (preOffsetMinutes + 1).coerceIn(0, 0x7FF)
@@ -98,17 +99,37 @@ object AlarmScheduler {
     suspend fun recoverMissed(context: Context) = recoveryLock.withLock {
         val active = com.soh3il.core.database.Soh3ilDatabase.getInstance(context).reminderDao().getAllActiveRemindersSync()
         val now = System.currentTimeMillis()
+        val canPost = NotificationHelper.canPostReminders(context)
         active.forEach { entity ->
             val recorded = mainPrefs(context).getLong(entity.id.toString(), 0L)
-            if (recorded == 0L) {
-                // Upgrade or interrupted scheduling: seed only future alarms, never invent history.
+            if (shouldArmRecovery(recorded, now, hasPendingMainAlarm(context, entity.id), canPost)) {
+                // Upgrade, interrupted scheduling, force-stop, or revoked exact-alarm permission.
+                // Re-arm only future alarms; never invent history.
                 if (JalaliRecurrenceEngine.calculateNextTrigger(entity.toDomain(), now) != null)
                     scheduleReminder(context, entity.toDomain(), forceRecalculate = true)
-            } else if (recorded <= now && NotificationHelper.canPostReminders(context)) {
-                scheduleReminder(context, entity.toDomain(), forceRecalculate = true)
             }
         }
         if (NotificationHelper.canPostNotifications(context)) restoreSnoozes(context)
+    }
+
+    internal fun shouldArmRecovery(
+        recorded: Long,
+        now: Long,
+        hasPending: Boolean,
+        canPostReminders: Boolean
+    ): Boolean = recorded == 0L || !hasPending || (recorded <= now && canPostReminders)
+
+    private fun hasPendingMainAlarm(context: Context, reminderId: Long): Boolean {
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            action = ACTION_ALARM_TRIGGER
+            data = AlarmIdentity.uri(reminderId, 0, "alarm")
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            computeAlarmRequestCode(reminderId, 0),
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) != null
     }
 
     private fun mainPrefs(context: Context) = context.getSharedPreferences("scheduled_main_alarms", Context.MODE_PRIVATE)

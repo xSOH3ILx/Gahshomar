@@ -114,6 +114,26 @@ internal fun persianLeapYear(year: Int, longitude: Double): Boolean {
     return nextNowruz - thisNowruz == 366
 }
 
+/** Month length of the pre-1304 Borji calendar used by [persianBorjiFromFixed]. */
+internal fun persianBorjiDaysInMonth(year: Int, month: Int): Int {
+    val longitude = TEHRAN[1]
+    val start = fixedFromPersianBorji(year, month, 1, longitude)
+    val end = if (month == 12) {
+        fixedFromPersianBorji(year + 1, 1, 1, longitude)
+    } else {
+        fixedFromPersianBorji(year, month + 1, 1, longitude)
+    }
+    return end - start
+}
+
+/** True if year is a leap year on the pre-1304 Borji calendar. */
+internal fun persianBorjiLeapYear(year: Int): Boolean {
+    val longitude = TEHRAN[1]
+    val thisNowruz = fixedFromPersianBorji(year, 1, 1, longitude)
+    val nextNowruz = fixedFromPersianBorji(year + 1, 1, 1, longitude)
+    return nextNowruz - thisNowruz == 366
+}
+
 private const val OFFSET_JDN = 1_721_425L
 private const val START_OF_MODERN_ERA_JDN = 2424231 // PersianDate(1304, 1, 1).toJdn()
 private const val START_OF_MODERN_ERA_YEAR = 1304

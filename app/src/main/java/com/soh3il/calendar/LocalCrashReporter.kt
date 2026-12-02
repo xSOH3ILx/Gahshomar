@@ -13,7 +13,7 @@ object LocalCrashReporter {
 
     private const val FILE_NAME = "last_crash.log"
     private const val ARCHIVE_FILE_NAME = "previous_crash.log"
-    private const val MAX_STACK_CHARS = 8000
+    private const val MAX_STACK_FRAMES = 80
 
     fun install(application: Application) {
         val previous = crashFile(application)
@@ -40,6 +40,10 @@ object LocalCrashReporter {
         appendLine("time=${Instant.now()}")
         appendLine("version=${installedVersion(context)}")
         appendLine("thread=${thread.name}")
-        appendLine(throwable.stackTraceToString().take(MAX_STACK_CHARS))
+        // Never persist exception messages: they can embed user file paths or content.
+        appendLine("exception=${throwable::class.java.name}")
+        throwable.stackTrace.take(MAX_STACK_FRAMES).forEach { frame ->
+            appendLine("  at $frame")
+        }
     }
 }

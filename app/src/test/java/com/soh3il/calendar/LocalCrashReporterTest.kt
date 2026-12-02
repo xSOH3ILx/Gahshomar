@@ -36,7 +36,8 @@ class LocalCrashReporterTest {
                 IllegalStateException("synthetic crash")
             )
             assertTrue(report.contains("version="))
-            assertTrue(report.contains("IllegalStateException: synthetic crash"))
+            assertTrue(report.contains("exception=java.lang.IllegalStateException"))
+            assertFalse(report.contains("synthetic crash"))
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         }

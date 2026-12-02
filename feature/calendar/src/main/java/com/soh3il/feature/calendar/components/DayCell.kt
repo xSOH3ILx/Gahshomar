@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ fun DayCell(
     hasReminder: Boolean,
     monthName: String = "",
     eventsCount: Int = 0,
+    cellHeight: androidx.compose.ui.unit.Dp? = null,
     onClick: () -> Unit
 ) {
     val isOfficialHoliday = isHoliday && !isFriday
@@ -68,10 +70,17 @@ fun DayCell(
     }
 
     val shape = MaterialTheme.shapes.medium
-    Box(
-        modifier = Modifier
+    val cellSizeModifier = if (cellHeight != null) {
+        Modifier
+            .fillMaxWidth()
+            .height(cellHeight)
+    } else {
+        Modifier
             .aspectRatio(1f)
             .heightIn(min = 48.dp)
+    }
+    Box(
+        modifier = cellSizeModifier
             .padding(3.dp)
             .clip(shape)
             .background(cellBackground)
@@ -98,7 +107,9 @@ fun DayCell(
                 maxLines = 1,
                 fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
                 color = when {
-                    isSelected -> Color.White // [LOCKED RULE] White text for selected cells
+                    // [LOCKED RULE] Selected holidays keep the red fill with white text.
+                    isSelected && isHoliday -> Color.White
+                    isSelected -> MaterialTheme.colorScheme.onPrimary
                     isHoliday -> MaterialTheme.colorScheme.onErrorContainer
                     else -> MaterialTheme.colorScheme.onBackground
                 }

@@ -18,7 +18,9 @@ import com.soh3il.core.designsystem.utils.toPersianDigits
 object NotificationHelper {
 
     const val CHANNEL_ID = "soh3il_reminders_channel"
+    const val SILENT_CHANNEL_ID = "soh3il_reminders_channel_silent"
     const val CHANNEL_NAME = "یادآورهای تقویم خورشیدی"
+    private const val SILENT_CHANNEL_NAME = "یادآورهای بی‌صدا (ساعات سکوت)"
 
     const val ACTION_MARK_DONE = "com.soh3il.calendar.ACTION_MARK_DONE"
     const val ACTION_DISMISS_REMINDER = "com.soh3il.calendar.ACTION_DISMISS_REMINDER"
@@ -79,8 +81,21 @@ object NotificationHelper {
         manager.createNotificationChannel(channel)
     }
 
-    fun refreshChannelsForQuietHours(context: Context) {
-        updateNotificationChannelSound(context, UserPreferences.getNotificationSoundUri(context)?.let { Uri.parse(it) })
+    fun createSilentChannel(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(SILENT_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            SILENT_CHANNEL_ID,
+            SILENT_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "یادآورهایی که در ساعات سکوت بدون صدا و لرزش نمایش داده می‌شوند"
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+        }
+        manager.createNotificationChannel(channel)
     }
 
     fun isQuietPeriodActiveNow(context: Context): Boolean {
@@ -134,10 +149,11 @@ object NotificationHelper {
         preOffsetMinutes: Int = 0
     ): Boolean {
         createNotificationChannel(context)
-        if (!canPostNotifications(context, channelId(context))) return false
-        val soundUri = getEffectiveSoundUri(context)
         val snoozeMinutes = UserPreferences.getSnoozeMinutes(context)
         val quietNow = isQuietPeriodActiveNow(context)
+        if (quietNow) createSilentChannel(context)
+        val effectiveChannelId = if (quietNow) SILENT_CHANNEL_ID else channelId(context)
+        if (!canPostNotifications(context, effectiveChannelId)) return false
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notificationId = AlarmScheduler.computeAlarmRequestCode(reminderId, preOffsetMinutes)
@@ -190,20 +206,13 @@ object NotificationHelper {
 
         val displayTitle = if (isPreReminder) "پیش‌یادآور: $title" else title
 
-        val builder = NotificationCompat.Builder(context, channelId(context))
+        val builder = NotificationCompat.Builder(context, effectiveChannelId)
             .setSmallIcon(com.soh3il.core.designsystem.R.drawable.ic_stat_calendar)
             .setContentTitle(displayTitle)
             .setContentText(description.ifEmpty { "زمان سررسید این رویداد فرا رسیده است." })
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
-            .apply {
-                if (quietNow) {
-                    setVibrate(longArrayOf(0))
-                } else {
-                    setSound(soundUri)
-                }
-            }
             .setContentIntent(contentPendingIntent)
             .addAction(0, "انجام شد", donePendingIntent)
             .addAction(0, "تعویق ${snoozeMinutes.toString().toPersianDigits()} دقیقه‌ای", snoozePendingIntent)

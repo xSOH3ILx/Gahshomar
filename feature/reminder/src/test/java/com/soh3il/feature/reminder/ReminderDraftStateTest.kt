@@ -71,6 +71,31 @@ class ReminderDraftStateTest {
         assertNull(draftNone.selectedPreReminderMinutes)
     }
 
+    @Test fun settingsDefaultsUseRealPresetsAndEventTimeMeansNoPreReminder() {
+        val five = ReminderDraftState(JalaliDate(1405, 8, 23), null, defaultPreReminderMinutes = 5)
+        assertEquals(5, five.selectedPreReminderMinutes)
+        assertEquals(listOf(PreReminder(5, PreReminderUnit.MINUTES)), five.preRemindersForSave(null))
+
+        val ten = ReminderDraftState(JalaliDate(1405, 8, 23), null, defaultPreReminderMinutes = 10)
+        assertEquals(10, ten.selectedPreReminderMinutes)
+        assertEquals(listOf(PreReminder(10, PreReminderUnit.MINUTES)), ten.preRemindersForSave(null))
+
+        val atEvent = ReminderDraftState(JalaliDate(1405, 8, 23), null, defaultPreReminderMinutes = 0)
+        assertNull(atEvent.selectedPreReminderMinutes)
+        assertEquals(emptyList<PreReminder>(), atEvent.preRemindersForSave(null))
+    }
+
+    @Test fun storedZeroOffsetPreReminderIsIgnored() {
+        val reminder = Reminder(
+            id = 12, title = "zero", jalaliYear = 1405, jalaliMonth = 8, jalaliDay = 23,
+            hour = 12, minute = 0, preReminders = listOf(PreReminder(0, PreReminderUnit.MINUTES))
+        )
+        val draft = ReminderDraftState(JalaliDate(1405, 8, 23), reminder)
+        assertNull(draft.customPreReminder)
+        assertNull(draft.selectedPreReminderMinutes)
+        assertEquals(emptyList<PreReminder>(), draft.preRemindersForSave(reminder))
+    }
+
     @Test fun existingReminderPreservesOwnPreReminderRegardlessOfDefault() {
         val reminder = Reminder(
             id = 10, title = "test", jalaliYear = 1405, jalaliMonth = 8, jalaliDay = 23,

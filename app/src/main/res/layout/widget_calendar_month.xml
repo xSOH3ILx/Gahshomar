@@ -185,6 +185,11 @@
                 android:scaleType="fitXY" />
 
             <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+            <LinearLayout
                 android:id="@+id/month_row_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -273,6 +278,7 @@
                 <TextView android:id="@+id/month_cell_39" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:textSize="0sp" />
                 <TextView android:id="@+id/month_cell_40" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:textSize="0sp" />
                 <TextView android:id="@+id/month_cell_41" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:textSize="0sp" />
+            </LinearLayout>
             </LinearLayout>
         </FrameLayout>
     </LinearLayout>

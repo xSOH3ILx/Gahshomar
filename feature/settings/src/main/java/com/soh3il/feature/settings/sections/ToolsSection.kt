@@ -20,9 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,8 +43,7 @@ fun ToolsSection(
     importIcsLauncher: ActivityResultLauncher<String>,
     onSyncCalendarClick: (() -> Unit)? = null,
     onWidgetsClick: (() -> Unit)? = null,
-    onAutoBackupToggled: ((Boolean) -> Unit)? = null,
-    onDefaultCalendarSelected: ((String) -> Unit)? = null
+    onAutoBackupToggled: ((Boolean) -> Unit)? = null
 ) {
     SettingsSectionHeader(
         title = "ابزارها و گاه‌شماری",
@@ -154,42 +150,6 @@ fun ToolsSection(
                     onAutoBackupToggled?.invoke(enabled)
                 }
             )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Default calendar for new reminders
-            var defaultCalendar by remember { mutableStateOf(UserPreferences.getDefaultCalendar(context)) }
-            val calendarOptions = listOf("JALALI" to "جلالی", "GREGORIAN" to "میلادی", "HIJRI" to "قمری")
-            Text(
-                text = "تقویم پیش‌فرض رویدادهای جدید:",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-            ) {
-                calendarOptions.forEachIndexed { index, (name, label) ->
-                    val selected = defaultCalendar == name
-                    SegmentedButton(
-                        selected = selected,
-                        onClick = {
-                            defaultCalendar = name
-                            onDefaultCalendarSelected?.invoke(name)
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = calendarOptions.size),
-                        icon = {}
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

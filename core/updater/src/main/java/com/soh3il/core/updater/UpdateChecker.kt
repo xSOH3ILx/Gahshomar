@@ -73,10 +73,12 @@ object UpdateChecker {
             }
             val releaseHtmlUrl = json.optString("html_url", "")
             if (!UpdateUrlPolicy.isAllowed(releaseHtmlUrl)) throw IOException("نشانی انتشار معتبر نبود")
-            val changelog = json.optString(
-                "body",
-                "بهبود پایداری، رفع باگ‌ها و ارتقای رابط کاربری"
-            )
+            val defaultChangelog = "بهبود پایداری، رفع باگ‌ها و ارتقای رابط کاربری"
+            val changelog = if (json.isNull("body")) {
+                defaultChangelog
+            } else {
+                json.optString("body", defaultChangelog)
+            }
             UpdateInfo(
                 hasUpdate = isVersionNewer(latestVersionName, currentVersionName),
                 latestVersionName = latestVersionName,

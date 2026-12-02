@@ -16,6 +16,7 @@ object LiveIconHelper {
      * Uses Android's native activity-alias mechanism to display the Jalali day number.
      * Keeps MainActivity permanently enabled to prevent ActivityNotFoundException on pending intents.
      */
+    @Synchronized
     fun updateLiveIcon(context: Context) {
         try {
             val pm = context.packageManager

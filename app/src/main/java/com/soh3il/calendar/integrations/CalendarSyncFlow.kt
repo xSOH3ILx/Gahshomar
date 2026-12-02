@@ -8,6 +8,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,12 +25,28 @@ import kotlinx.coroutines.withContext
 
 /** User reviews the overwrite warning and then any cleanup candidates separately. */
 @Composable
-internal fun rememberCalendarSyncAction(context: Context, db: Soh3ilDatabase,
-                                        requestPermission: () -> Unit): () -> Unit {
+internal fun rememberCalendarSyncAction(
+    context: Context,
+    db: Soh3ilDatabase,
+    autoStart: Boolean = false,
+    onAutoStartConsumed: () -> Unit = {},
+    requestPermission: () -> Unit
+): () -> Unit {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var confirmSync by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<CalendarCleanupPreview?>(null) }
+
+    fun hasCalendarAccess(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    LaunchedEffect(autoStart) {
+        if (autoStart) {
+            if (hasCalendarAccess()) confirmSync = true
+            onAutoStartConsumed()
+        }
+    }
 
     if (confirmSync) {
         AlertDialog(
@@ -89,8 +106,7 @@ internal fun rememberCalendarSyncAction(context: Context, db: Soh3ilDatabase,
     }
 
     return {
-        val allowed = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
-        if (!allowed) requestPermission() else if (!busy && preview == null) confirmSync = true
+        if (!hasCalendarAccess()) requestPermission()
+        else if (!busy && preview == null) confirmSync = true
     }
 }
