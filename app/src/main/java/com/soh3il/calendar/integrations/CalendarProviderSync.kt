@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import com.soh3il.core.jalali.JalaliDate
+import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.jalali.JalaliRecurrenceEngine
 import com.soh3il.core.jalali.toDeviceCalendarRrule
 import com.soh3il.core.model.RecurrenceType
@@ -29,7 +30,7 @@ object CalendarProviderSync {
             val export = reminders.filter { it.id != 0L && it.isEnabled }.map { reminder ->
                 val rule = reminder.toDeviceCalendarRrule()
                 val anchor = JalaliDate(reminder.jalaliYear, reminder.jalaliMonth, reminder.jalaliDay)
-                    .toEpochMillis(reminder.hour, reminder.minute, 0, JalaliDate.TEHRAN_ZONE)
+                    .toEpochMillis(reminder.hour, reminder.minute, 0, CalendarTimeZone.current)
                 val start = if (reminder.recurrence.type == RecurrenceType.WEEKLY) {
                     requireNotNull(JalaliRecurrenceEngine.calculateNextTrigger(reminder, anchor - 1L)) {
                         "قاعدهٔ تکرار هفتگی تاریخ معتبری ندارد"
@@ -47,7 +48,7 @@ object CalendarProviderSync {
                     put(CalendarContract.Events.TITLE, reminder.title)
                     put(CalendarContract.Events.DESCRIPTION, "${reminder.description}\n$marker")
                     put(CalendarContract.Events.DTSTART, start)
-                    put(CalendarContract.Events.EVENT_TIMEZONE, JalaliDate.TEHRAN_ZONE.id)
+                    put(CalendarContract.Events.EVENT_TIMEZONE, CalendarTimeZone.current.id)
                     if (rrule == null) {
                         put(CalendarContract.Events.DTEND, start + 60 * 60 * 1000L)
                         putNull(CalendarContract.Events.RRULE)

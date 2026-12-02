@@ -74,12 +74,10 @@ The project follows a strict multi-module Clean Architecture pattern:
 - Every `<receiver>` in `AndroidManifest.xml` MUST explicitly declare `android:exported="true"` or `android:exported="false"`.
 - Inside `BroadcastReceiver.onReceive(context, intent)`, the very first statement must validate `intent?.action` against an explicit whitelist of expected actions. Ignore and return immediately on unknown actions.
 
-### Rule 2.3: Secure In-App APK Updater (:core:updater)
-- `app/src/main/res/xml/file_paths.xml` must only expose a dedicated cache subdirectory (`<cache-path name="apk_updates" path="updates/" />`). Never expose `<root-path>` or the entire `<files-path>` / `<cache-path>`.
-- All APK downloads in `UpdateChecker.kt` must stream to a temporary `.part` file, clean up old `.apk`/`.part` files prior to download, and verify HTTP 200 status + exact `Content-Length` before renaming to `.apk`.
-- Before launching `Intent.ACTION_VIEW` / `PackageInstaller`, you MUST verify the downloaded APK archive using `PackageManager.getPackageArchiveInfo(..., PackageManager.GET_SIGNING_CERTIFICATES)`:
-  - Assert `archiveInfo.packageName == context.packageName`.
-  - Assert the downloaded APK's signing certificate SHA-256 digest matches the currently installed application's signing certificate. Delete the file and abort if verification fails.
+### Rule 2.3: Secure Release Update Check (:core:updater)
+- The app MUST NOT download or install APK files itself. `UpdateChecker.kt` only reads the latest release metadata over HTTPS and opens the validated GitHub release page through `Intent.ACTION_VIEW`; installation stays in the platform's trusted distribution channel.
+- Every update and release URL — including each redirect hop — MUST pass `UpdateUrlPolicy` (HTTPS only, hosts limited to `github.com` / `api.github.com`). Never follow an unvalidated redirect.
+- `app/src/main/res/xml/file_paths.xml` must only expose the dedicated `calendar_exports/` cache subdirectory used by the ICS sharing flow. Never expose `<root-path>` or the entire `<files-path>` / `<cache-path>`.
 
 ### Rule 2.4: Defensive File Parsing (IcsParser.kt & IcsHelper.kt)
 - Never read an unbounded user-supplied Uri stream into memory via `.readText()`.

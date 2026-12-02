@@ -1,5 +1,6 @@
 package com.soh3il.feature.calendar.components
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -7,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,7 +43,10 @@ fun MonthGridView(
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
     ) {
-        val cellWidth = maxWidth / 7
+        val minimumGridWidth = 48.dp * 7
+        val needsHorizontalScroll = maxWidth < minimumGridWidth
+        val gridWidth = if (needsHorizontalScroll) minimumGridWidth else maxWidth
+        val cellWidth = gridWidth / 7
         val gridBudget = maxHeight * 0.62f
         val cellHeight = if (rowCount > 0) {
             minOf(cellWidth, gridBudget / rowCount).coerceAtLeast(18.dp)
@@ -48,7 +54,13 @@ fun MonthGridView(
             cellWidth
         }
 
-        Column(modifier = Modifier.fillMaxWidth()) {
+        val gridScrollState = rememberScrollState()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (needsHorizontalScroll) Modifier.horizontalScroll(gridScrollState) else Modifier)
+        ) {
+        Column(modifier = Modifier.width(gridWidth)) {
             for (row in 0 until rowCount) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     for (column in 0 until 7) {
@@ -84,6 +96,7 @@ fun MonthGridView(
                     }
                 }
             }
+        }
         }
     }
 }

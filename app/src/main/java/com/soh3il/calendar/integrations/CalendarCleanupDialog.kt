@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.jalali.JalaliDate
+import com.soh3il.core.jalali.CalendarTimeZone
 
 /** Nothing is deleted until the user has reviewed and explicitly approved this list. */
 @Composable
@@ -27,7 +28,7 @@ internal fun CalendarCleanupDialog(preview: CalendarCleanupPreview, busy: Boolea
                 Text("یادآورهای متناظر این رویدادها غیرفعال یا حذف شده‌اند. نشانگر متنی به‌تنهایی مالکیت را ثابت نمی‌کند؛ فقط در صورت اطمینان از حذف این رویدادها و جزئیاتشان تأیید کن. اگر مشخصات اصلی بررسی‌شده تغییر کند یا یادآور دوباره فعال شود، مورد رد می‌شود. تغییرات جزئیات وابسته همیشه قابل تشخیص نیستند.", Modifier.padding(vertical = 8.dp))
                 preview.candidates.forEach { candidate ->
                     val date = JalaliDate.fromEpochMillis(candidate.startEpoch).format().toPersianDigits()
-                    val time = java.time.Instant.ofEpochMilli(candidate.startEpoch).atZone(JalaliDate.TEHRAN_ZONE)
+                    val time = java.time.Instant.ofEpochMilli(candidate.startEpoch).atZone(CalendarTimeZone.current)
                     val clock = "%02d:%02d".format(java.util.Locale.ROOT, time.hour, time.minute).toPersianDigits()
                     val title = candidate.title.ifBlank { "بدون عنوان" }.take(200)
                     Text("• $title — $date، $clock — شناسهٔ ${candidate.eventId.toString().toPersianDigits()}", Modifier.padding(vertical = 3.dp))

@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import com.soh3il.core.database.Soh3ilDatabase
 import com.soh3il.core.database.preferences.UserPreferences
+import com.soh3il.core.jalali.IcsExporter
 import com.soh3il.core.jalali.IcsParser
 import com.soh3il.core.model.Reminder
 import kotlinx.coroutines.runBlocking
@@ -31,7 +32,7 @@ class ReminderImportTest {
         UserPreferences.setPersistentNotificationEnabled(context, false)
         val uri = Uri.parse("content://audit/events")
         shadowOf(context.contentResolver).registerInputStream(uri,
-            ByteArrayInputStream(IcsParser.exportToIcsString(items).toByteArray()))
+            ByteArrayInputStream(IcsExporter.exportToIcsString(items).toByteArray()))
         return ReminderMutations.importIcs(context, db, uri).getOrThrow()
     }
     @Test fun duplicatesInsideOneFileAreInsertedOnlyOnce() = runBlocking {

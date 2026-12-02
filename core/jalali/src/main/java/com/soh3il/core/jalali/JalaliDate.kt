@@ -70,7 +70,7 @@ data class JalaliDate(
         hour: Int = 0,
         minute: Int = 0,
         second: Int = 0,
-        zoneId: ZoneId = TEHRAN_ZONE
+        zoneId: ZoneId = CalendarTimeZone.current
     ): Long {
         val jdn = toJdn()
         val (gy, gm, gd) = civilFromJdn(jdn)
@@ -132,7 +132,7 @@ data class JalaliDate(
     }
 
     companion object {
-        val TEHRAN_ZONE: ZoneId = ZoneId.of("Asia/Tehran")
+        val TEHRAN_ZONE: ZoneId = CalendarTimeZone.TEHRAN
 
         fun isLeap(year: Int): Boolean {
             return JalaliCalendarEngine.isLeap(year)
@@ -154,13 +154,13 @@ data class JalaliDate(
             return JalaliDate(safeYear, safeMonth, safeDay)
         }
 
-        fun fromEpochMillis(epochMillis: Long, zoneId: ZoneId = TEHRAN_ZONE): JalaliDate {
+        fun fromEpochMillis(epochMillis: Long, zoneId: ZoneId = CalendarTimeZone.current): JalaliDate {
             val zdt = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
             val jdn = jdnFromCivil(zdt.year, zdt.monthValue, zdt.dayOfMonth)
             return fromJdn(jdn)
         }
 
-        fun now(zoneId: ZoneId = TEHRAN_ZONE): JalaliDate {
+        fun now(zoneId: ZoneId = CalendarTimeZone.current): JalaliDate {
             return fromEpochMillis(System.currentTimeMillis(), zoneId)
         }
     }

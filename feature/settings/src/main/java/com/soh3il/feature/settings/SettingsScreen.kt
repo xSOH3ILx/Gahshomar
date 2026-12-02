@@ -71,6 +71,7 @@ fun SettingsScreen(
     onPersistentNotificationToggled: ((Boolean) -> Unit)? = null,
     onExportIcsClick: (() -> Unit)? = null,
     onAutoBackupToggled: ((Boolean) -> Unit)? = null,
+    onCalendarZoneChanged: (() -> Unit)? = null,
     onImportIcsUri: ((Uri) -> Unit)? = null,
     onSyncCalendarClick: (() -> Unit)? = null,
     contactBirthdaysEnabled: Boolean = false,
@@ -298,6 +299,7 @@ fun SettingsScreen(
             onWidgetsClick = onWidgetsClick,
             onExportIcsClick = onExportIcsClick,
             onAutoBackupToggled = onAutoBackupToggled,
+            onCalendarZoneChanged = onCalendarZoneChanged,
             importIcsLauncher = importIcsLauncher,
             onSyncCalendarClick = onSyncCalendarClick
         )

@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.CalendarContract
+import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.model.RecurrenceRule
 import com.soh3il.core.model.RecurrenceType
 import com.soh3il.core.model.Reminder
@@ -23,6 +24,13 @@ import org.robolectric.shadows.ShadowContentResolver
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, instrumentedPackages = ["com.soh3il"])
 class CalendarExportTest {
+
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
     class Provider : ContentProvider() {
         val inserted = mutableListOf<ContentValues>()
         val updated = mutableListOf<ContentValues>()

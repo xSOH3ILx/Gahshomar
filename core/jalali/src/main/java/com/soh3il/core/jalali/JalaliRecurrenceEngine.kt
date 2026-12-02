@@ -18,7 +18,7 @@ object JalaliRecurrenceEngine {
     fun calculateNextTrigger(
         reminder: Reminder,
         referenceEpochMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = JalaliDate.TEHRAN_ZONE
+        zoneId: ZoneId = CalendarTimeZone.current
     ): Long? {
         if (!reminder.isEnabled) return null
 

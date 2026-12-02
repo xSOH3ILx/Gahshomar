@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RepairRegressionTest {
+
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
     private fun import(text: String, strict: Boolean = true) =
         IcsParser.importFromIcsStream(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)), strict = strict)
     private fun event(rule: String, start: String = "20261201T090000") =
@@ -21,7 +28,7 @@ class RepairRegressionTest {
         assertTrue(JalaliRecurrenceEngine.matchesDate(r, DateConverter.fromGregorian(2026,12,2).jalali))
         assertFalse(JalaliRecurrenceEngine.matchesDate(r, DateConverter.fromGregorian(2026,12,7).jalali))
         assertTrue(JalaliRecurrenceEngine.matchesDate(r, DateConverter.fromGregorian(2026,12,14).jalali))
-        assertEquals(r.recurrence, import(IcsParser.exportToIcsString(listOf(r))).single().recurrence)
+        assertEquals(r.recurrence, import(IcsExporter.exportToIcsString(listOf(r))).single().recurrence)
     }
     @Test fun monthlyNeverSchedulesBeforeAnchorDate() {
         val r = sample().copy(recurrence = RecurrenceRule(RecurrenceType.MONTHLY_JALALI, dayOfMonth = 1))
@@ -49,14 +56,14 @@ class RepairRegressionTest {
     }
     @Test fun roundTripPreservesDisabledColorAndAstralCharacter() {
         val r = sample().copy(title = "a".repeat(66)+"😀", isEnabled = false, colorHex = "#FF0000")
-        val restored = import(IcsParser.exportToIcsString(listOf(r))).single()
+        val restored = import(IcsExporter.exportToIcsString(listOf(r))).single()
         assertEquals(r.title, restored.title)
         assertFalse(restored.isEnabled)
         assertEquals(r.colorHex, restored.colorHex)
     }
     @Test fun solarRecurrenceNeverPretendsToBeGregorianRrule() {
         val r = sample().copy(recurrence = RecurrenceRule(RecurrenceType.MONTHLY_JALALI))
-        val ics = IcsParser.exportToIcsString(listOf(r))
+        val ics = IcsExporter.exportToIcsString(listOf(r))
         assertFalse(ics.contains("RRULE:FREQ=MONTHLY"))
         assertEquals(r.recurrence, import(ics).single().recurrence)
     }
@@ -93,7 +100,7 @@ class RepairRegressionTest {
         val transition = java.time.ZoneId.of("Asia/Tehran").rules.transitions.first {
             it.dateTimeBefore.year == 2018 && it.offsetAfter.totalSeconds == 4 * 3600 + 30 * 60
         }
-        val ics = IcsParser.exportToIcsString(listOf(sample()))
+        val ics = IcsExporter.exportToIcsString(listOf(sample()))
         val local = transition.dateTimeBefore.format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
         assertTrue(ics.contains("DTSTART:$local\r\nTZOFFSETFROM:+0330\r\nTZOFFSETTO:+0430"))
         assertTrue(ics.contains("TZOFFSETFROM:+0430\r\nTZOFFSETTO:+0330"))

@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import com.soh3il.calendar.widget.CalendarAppWidgetProvider
 import com.soh3il.core.database.Soh3ilDatabase
 import com.soh3il.core.database.preferences.UserPreferences
+import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.scheduler.AlarmMigration
 import com.soh3il.core.scheduler.IcsHelper
 import com.soh3il.core.scheduler.LiveIconHelper
@@ -21,6 +22,7 @@ class Soh3ilApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CalendarTimeZone.current = CalendarTimeZone.resolvePreference(UserPreferences.getCalendarZone(this))
         LocalCrashReporter.install(this)
         com.soh3il.core.scheduler.DateStatusRecovery.install(this)
         com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(this)

@@ -12,6 +12,13 @@ import java.io.ByteArrayInputStream
 
 class IcsParserTest {
 
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
+
     @Test
     fun testExportAndImportIcsRoundTrip() {
         val reminders = listOf(
@@ -41,7 +48,7 @@ class IcsParserTest {
             )
         )
 
-        val icsText = IcsParser.exportToIcsString(reminders)
+        val icsText = IcsExporter.exportToIcsString(reminders)
         assertTrue(icsText.contains("BEGIN:VCALENDAR"))
         assertTrue(icsText.contains("SUMMARY:جلسه کاری"))
         assertTrue(!icsText.contains("RRULE:FREQ=MONTHLY;INTERVAL=1"))
@@ -78,7 +85,7 @@ class IcsParserTest {
                 shortMonthPolicy = ShortMonthPolicy.SKIP_MONTH
             )
         )
-        val ics = IcsParser.exportToIcsString(listOf(reminder))
+        val ics = IcsExporter.exportToIcsString(listOf(reminder))
         assertTrue(ics.contains("BYDAY=SA,MO"))
         val imported = IcsParser.importFromIcsStream(ByteArrayInputStream(ics.toByteArray(Charsets.UTF_8)))
         assertEquals(1, imported.size)

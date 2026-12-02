@@ -20,6 +20,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +46,8 @@ fun ToolsSection(
     importIcsLauncher: ActivityResultLauncher<String>,
     onSyncCalendarClick: (() -> Unit)? = null,
     onWidgetsClick: (() -> Unit)? = null,
-    onAutoBackupToggled: ((Boolean) -> Unit)? = null
+    onAutoBackupToggled: ((Boolean) -> Unit)? = null,
+    onCalendarZoneChanged: (() -> Unit)? = null
 ) {
     SettingsSectionHeader(
         title = "ابزارها و گاه‌شماری",
@@ -150,6 +154,50 @@ fun ToolsSection(
                     onAutoBackupToggled?.invoke(enabled)
                 }
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Calendar time zone: device (local) or the official Tehran clock.
+            var zoneMode by remember { mutableStateOf(UserPreferences.getCalendarZone(context)) }
+            Text(
+                text = "منطقه زمانی تقویم:",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "«دستگاه» تاریخ و یادآورها را با ساعت محلی نمایش می‌دهد؛ «تهران» تاریخ رسمی ایران را مبنا قرار می‌دهد.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            ) {
+                listOf("DEVICE" to "دستگاه", "TEHRAN" to "تهران").forEachIndexed { index, (name, label) ->
+                    val selected = zoneMode == name
+                    SegmentedButton(
+                        selected = selected,
+                        onClick = {
+                            zoneMode = name
+                            UserPreferences.setCalendarZone(context, name)
+                            com.soh3il.core.jalali.CalendarTimeZone.current =
+                                com.soh3il.core.jalali.CalendarTimeZone.resolvePreference(name)
+                            onCalendarZoneChanged?.invoke()
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                        icon = {}
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

@@ -146,7 +146,6 @@ class MainActivity : ComponentActivity() {
                 val snackbarHostState = remember { SnackbarHostState() }
                 var currentTab by rememberSaveable { mutableStateOf(0) } // 0=Calendar, 1=Settings
                 var showAddSheet by rememberSaveable { mutableStateOf(false) }
-                var savingReminder by remember { mutableStateOf(false) }
                 val syncCalendar = rememberCalendarSyncAction(
                     context = context,
                     db = db,
@@ -285,80 +284,34 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 )
-                                1 -> SettingsScreen(
-                                    openDateConverterRequested = openConverterTrigger,
-                                    onDateConverterRequestHandled = { openConverterTrigger = false },
-                                    refreshVersion = integrationRefreshVersion,
-                                    onWidgetsClick = { showWidgetPicker = true },
+                                1 -> SettingsTab(
+                                    context = context,
+                                    coroutineScope = coroutineScope,
+                                    db = db,
+                                    reminders = reminders,
+                                    openConverterTrigger = openConverterTrigger,
+                                    onConverterHandled = { openConverterTrigger = false },
+                                    integrationRefreshVersion = integrationRefreshVersion,
+                                    onRefresh = { integrationRefreshVersion++ },
+                                    onShowWidgetPicker = { showWidgetPicker = true },
                                     currentTheme = currentTheme,
-                                    onThemeSelected = {
-                                        currentTheme = it
-                                        UserPreferences.setTheme(context, it)
+                                    onThemeSelected = { theme ->
+                                        currentTheme = theme
+                                        UserPreferences.setTheme(context, theme)
                                         com.soh3il.calendar.widget.CalendarAppWidgetProvider.requestUpdate(this@MainActivity)
                                     },
                                     isAmoled = isAmoled,
-                                    onAmoledToggled = {
-                                        isAmoled = it
-                                        UserPreferences.setAmoled(context, it)
+                                    onAmoledToggled = { value ->
+                                        isAmoled = value
+                                        UserPreferences.setAmoled(context, value)
                                         com.soh3il.calendar.widget.CalendarAppWidgetProvider.requestUpdate(this@MainActivity)
                                     },
-                                    currentVersionName = currentVersion,
-                                    onPersistentNotificationToggled = { enabled ->
-                                        if (enabled) {
-                                            com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(this@MainActivity, reminders)
-                                            com.soh3il.core.scheduler.CalendarKeepAliveService.start(this@MainActivity)
-                                        } else {
-                                            com.soh3il.core.scheduler.CalendarKeepAliveService.stop(this@MainActivity)
-                                            com.soh3il.core.scheduler.PersistentNotificationHelper.cancelNotification(this@MainActivity)
-                                        }
-                                        com.soh3il.calendar.widget.CalendarAppWidgetProvider.requestUpdate(this@MainActivity)
-                                    },
-                                    onExportIcsClick = {
-                                        try {
-                                            com.soh3il.core.scheduler.IcsHelper.shareIcsFile(this@MainActivity, reminders)
-                                        } catch (error: Exception) {
-                                            android.widget.Toast.makeText(this@MainActivity, "فایل خروجی ساخته نشد؛ اطلاعات یادآورها را بررسی کنید.", android.widget.Toast.LENGTH_LONG).show()
-                                        }
-                                    },
-                                    onAutoBackupToggled = { enabled ->
-                                        UserPreferences.setAutoBackupEnabled(this@MainActivity, enabled)
-                                        if (enabled) {
-                                            coroutineScope.launch(Dispatchers.IO) {
-                                                com.soh3il.core.scheduler.IcsHelper.runAutoBackupIfNeeded(this@MainActivity, reminders)
-                                            }
-                                        }
-                                    },
-                                    onImportIcsUri = { uri ->
-                                        coroutineScope.launch(Dispatchers.IO) {
-                                            val result = try { ReminderMutations.importIcs(context, db, uri) }
-                                            catch (error: CancellationException) { throw error }
-                                            catch (error: Exception) { Result.failure(error) }
-                                            withContext(Dispatchers.Main) {
-                                                val message = result.fold(
-                                                    onSuccess = { (total, added) ->
-                                                        if (total > added) "${added.toPersianDigits()} یادآور جدید وارد شد (${(total - added).toPersianDigits()} مورد تکراری نادیده گرفته شد)"
-                                                        else "${added.toPersianDigits()} یادآور وارد شد"
-                                                    },
-                                                    onFailure = { error ->
-                                                        if (error is IllegalArgumentException) error.message ?: "فایل تقویم معتبر نیست"
-                                                        else "ورود کامل نشد؛ ممکن است بعضی موارد قبلاً ثبت شده باشند. فایل و یادآورها را بررسی کنید."
-                                                    }
-                                                )
-                                                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_LONG).show()
-                                            }
-                                        }
-                                    },
-                                    onSyncCalendarClick = syncCalendar,
-                                    contactBirthdaysEnabled = contactBirthdaysEnabled,
+                                    currentVersion = currentVersion,
+                                    syncCalendar = syncCalendar,
                                     contactsPermissionGranted = contactsPermissionGranted,
-                                    onContactBirthdaysToggled = { enabled ->
-                                        if (enabled && !contactsPermissionGranted) {
-                                            requestContactsPermission.launch(Manifest.permission.READ_CONTACTS)
-                                        } else {
-                                            UserPreferences.setContactBirthdaysEnabled(context, enabled)
-                                            integrationRefreshVersion++
-                                        }
-                                    }
+                                    onRequestContactsPermission = {
+                                        requestContactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                                    },
                                 )
                             }
                         }
@@ -368,65 +321,20 @@ class MainActivity : ComponentActivity() {
                         }
 
                         if (showAddSheet && (editingReminderId == null || editingReminder != null)) {
-                            val initialDate = editingReminder?.let {
-                                com.soh3il.core.jalali.JalaliDate(it.jalaliYear, it.jalaliMonth, it.jalaliDay)
-                            } ?: selectedCalendarDate
-
-                            fun showRetry(message: String, retry: () -> Unit) {
-                                coroutineScope.launch {
-                                    val result = snackbarHostState.showSnackbar(
-                                        message = message,
-                                        actionLabel = "تلاش دوباره",
-                                        duration = SnackbarDuration.Long,
-                                    )
-                                    if (result == SnackbarResult.ActionPerformed) retry()
-                                }
+                            androidx.compose.runtime.key(reminderSession) {
+                                ReminderEntrySheet(
+                                    selectedDate = selectedCalendarDate,
+                                    existingReminder = editingReminder,
+                                    context = context,
+                                    db = db,
+                                    coroutineScope = coroutineScope,
+                                    snackbarHostState = snackbarHostState,
+                                    onDismiss = {
+                                        showAddSheet = false
+                                        editingReminderId = null
+                                    },
+                                )
                             }
-
-                            fun saveReminder(reminder: com.soh3il.core.model.Reminder) {
-                                if (!savingReminder) {
-                                    savingReminder = true
-                                    coroutineScope.launch {
-                                        try {
-                                            withContext(Dispatchers.IO) { ReminderMutations.save(context, db, reminder) }
-                                            showAddSheet = false
-                                            editingReminderId = null
-                                        } catch (error: CancellationException) {
-                                            throw error
-                                        } catch (error: Exception) {
-                                            showRetry("ذخیره یا زمانبندی انجام نشد") { saveReminder(reminder) }
-                                        } finally { savingReminder = false }
-                                    }
-                                }
-                            }
-
-                            fun deleteReminder(reminder: com.soh3il.core.model.Reminder) {
-                                if (!savingReminder) {
-                                    savingReminder = true
-                                    coroutineScope.launch {
-                                        try {
-                                            withContext(Dispatchers.IO) { ReminderMutations.delete(context, db, reminder) }
-                                            showAddSheet = false
-                                            editingReminderId = null
-                                        } catch (error: CancellationException) { throw error }
-                                        catch (error: Exception) {
-                                            showRetry("حذف کامل نشد") { deleteReminder(reminder) }
-                                        } finally { savingReminder = false }
-                                    }
-                                }
-                            }
-
-                            androidx.compose.runtime.key(reminderSession) { AddReminderSheet(
-                                initialDate = initialDate,
-                                existingReminder = editingReminder,
-                                onDismiss = {
-                                    showAddSheet = false
-                                    editingReminderId = null
-                                },
-                                onSaveReminder = { reminder -> saveReminder(reminder) },
-                                isSaving = savingReminder,
-                                onDeleteReminder = { reminder -> deleteReminder(reminder) }
-                            ) }
                         }
                     }
                 }

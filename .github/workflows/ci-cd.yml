@@ -46,7 +46,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run Jalali Tests, Unit Tests, Lint and Debug Build
-        run: ./gradlew :core:jalali:test testDebugUnitTest lintDebug assembleDebug --stacktrace
+        run: ./gradlew :core:jalali:test testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest --stacktrace
 
       - name: Upload Lint Reports on Failure
         if: failure()

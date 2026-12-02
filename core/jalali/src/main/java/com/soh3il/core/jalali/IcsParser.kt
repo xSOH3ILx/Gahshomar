@@ -4,15 +4,12 @@ import com.soh3il.core.model.PreReminder
 import com.soh3il.core.model.RecurrenceType
 import com.soh3il.core.model.Reminder
 import java.io.InputStream
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 object IcsParser {
 
@@ -21,108 +18,15 @@ object IcsParser {
     const val MAX_LINES = 200_000 // bounds line-count amplification inside the byte limit
 
     /**
-     * صدور رویدادها در قالب فایل استاندارد جهانی iCalendar (RFC 5545)
-     */
-    fun exportToIcsString(reminders: List<Reminder>): String {
-        val sb = StringBuilder()
-        sb.append("BEGIN:VCALENDAR\r\n")
-        sb.append("VERSION:2.0\r\n")
-        sb.append("PRODID:-//SOH3IL//Persian Calendar//FA\r\n")
-        sb.append("CALSCALE:GREGORIAN\r\n")
-        sb.append("METHOD:PUBLISH\r\n")
-        appendTehranTimeZone(sb)
-
-        val nowStr = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-            .withZone(ZoneOffset.UTC)
-            .format(Instant.now())
-
-        reminders.forEach { rem ->
-            val gDate = DateConverter.fromJalali(rem.jalaliYear, rem.jalaliMonth, rem.jalaliDay).gregorian
-
-            val dtStart = String.format(
-                Locale.ROOT,
-                "%04d%02d%02dT%02d%02d00",
-                gDate.year, gDate.monthValue, gDate.dayOfMonth,
-                rem.hour, rem.minute
-            )
-
-            sb.append("BEGIN:VEVENT\r\n")
-            sb.append(foldLine("UID:soh3il-${rem.id}-${rem.jalaliYear}${rem.jalaliMonth}${rem.jalaliDay}@soh3il.app"))
-            sb.append("\r\n")
-            sb.append("DTSTAMP:$nowStr\r\n")
-            sb.append(foldLine("DTSTART;TZID=Asia/Tehran:$dtStart"))
-            sb.append("\r\n")
-            sb.append(foldLine("SUMMARY:${escapeIcs(rem.title)}"))
-            sb.append("\r\n")
-            if (rem.description.isNotBlank()) {
-                sb.append(foldLine("DESCRIPTION:${escapeIcs(rem.description)}"))
-                sb.append("\r\n")
-            }
-
-            val rrule = IcsRecurrenceCodec.standardRrule(rem)
-            if (rrule != null) {
-                sb.append(foldLine(rrule))
-                sb.append("\r\n")
-            }
-            sb.append(foldLine("X-SOH3IL-RECURRENCE:${IcsRecurrenceCodec.xRecurrence(rem)}"))
-            sb.append("\r\n")
-            sb.append("X-SOH3IL-ENABLED:${rem.isEnabled}\r\n")
-            sb.append("X-SOH3IL-COLOR:${rem.colorHex}\r\n")
-
-            rem.preReminders.forEach { pre ->
-                val minutes = pre.toMinutes()
-                sb.append("BEGIN:VALARM\r\n")
-                sb.append("ACTION:DISPLAY\r\n")
-                sb.append(foldLine("DESCRIPTION:${escapeIcs(rem.title)}"))
-                sb.append("\r\n")
-                if (minutes % 1440 == 0L) {
-                    sb.append("TRIGGER:-P${minutes / 1440}D\r\n")
-                } else if (minutes % 60 == 0L) {
-                    sb.append("TRIGGER:-PT${minutes / 60}H\r\n")
-                } else {
-                    sb.append("TRIGGER:-PT${minutes}M\r\n")
-                }
-                sb.append("END:VALARM\r\n")
-            }
-
-            sb.append("END:VEVENT\r\n")
-        }
-
-        sb.append("END:VCALENDAR\r\n")
-        return sb.toString()
-    }
-
-    // Preserve historical Tehran DST transitions for external iCalendar consumers.
-    private fun appendTehranTimeZone(sb: StringBuilder) {
-        val rules = ZoneId.of("Asia/Tehran").rules
-        val transitions = rules.transitions
-        val initial = transitions.firstOrNull()?.offsetBefore ?: rules.getOffset(Instant.EPOCH)
-        val format = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT)
-        sb.append("BEGIN:VTIMEZONE\r\nTZID:Asia/Tehran\r\n")
-        sb.append("BEGIN:STANDARD\r\nDTSTART:00010101T000000\r\n")
-        sb.append("TZOFFSETFROM:${icsOffset(initial)}\r\nTZOFFSETTO:${icsOffset(initial)}\r\nEND:STANDARD\r\n")
-        transitions.forEach { transition ->
-            val kind = if (rules.isDaylightSavings(transition.instant.plusSeconds(1))) "DAYLIGHT" else "STANDARD"
-            sb.append("BEGIN:$kind\r\n")
-            sb.append("DTSTART:${format.format(transition.dateTimeBefore)}\r\n")
-            sb.append("TZOFFSETFROM:${icsOffset(transition.offsetBefore)}\r\n")
-            sb.append("TZOFFSETTO:${icsOffset(transition.offsetAfter)}\r\nEND:$kind\r\n")
-        }
-        sb.append("END:VTIMEZONE\r\n")
-    }
-
-    private fun icsOffset(offset: ZoneOffset): String {
-        val seconds = kotlin.math.abs(offset.totalSeconds)
-        val sign = if (offset.totalSeconds < 0) "-" else "+"
-        val hhmm = String.format(Locale.ROOT, "%s%02d%02d", sign, seconds / 3600, seconds % 3600 / 60)
-        return if (seconds % 60 == 0) hhmm else hhmm + String.format(Locale.ROOT, "%02d", seconds % 60)
-    }
-
-    /**
      * خواندن ایمن رویدادها از فایل ICS ورودی مطابق با RFC 5545 (با پشتیبانی از Line Unfolding،
      * مهار سرریز حافظه با سقف ۱۰ مگابایت و حداکثر ۵,۰۰۰ رویداد، و پاک‌سازی کاراکترهای کنترلی).
      */
-    fun importFromIcsStream(inputStream: InputStream, maxEvents: Int = MAX_EVENTS, strict: Boolean = false): List<Reminder> {
+    fun importFromIcsStream(
+        inputStream: InputStream,
+        maxEvents: Int = MAX_EVENTS,
+        strict: Boolean = false,
+        zoneId: ZoneId = CalendarTimeZone.current
+    ): List<Reminder> {
         val reminders = mutableListOf<Reminder>()
         val eventLimit = maxEvents.coerceIn(0, MAX_EVENTS)
         if (eventLimit == 0) return emptyList()
@@ -196,7 +100,8 @@ object IcsParser {
                         rrule = currentRrule,
                         xRecurrence = currentXRecurrence,
                         preReminders = currentPreReminders.toList(),
-                        isEnabled = currentEnabled, colorHex = currentColor, strict = strict
+                        isEnabled = currentEnabled, colorHex = currentColor, strict = strict,
+                        zoneId = zoneId
                     )
                     if (parsed != null) {
                         if (strict && reminders.size >= eventLimit) throw IllegalArgumentException("تعداد رویدادهای فایل بیش از سقف مجاز است")
@@ -278,7 +183,8 @@ object IcsParser {
         preReminders: List<PreReminder> = emptyList(),
         isEnabled: Boolean = true,
         colorHex: String = "#2563EB",
-        strict: Boolean = false
+        strict: Boolean = false,
+        zoneId: ZoneId = CalendarTimeZone.current
     ): Reminder? {
         return runCatching {
             val normalizedDtStart = dtStart.removeSuffix("Z").removeSuffix("z")
@@ -301,33 +207,33 @@ object IcsParser {
             )
             val sourceZone = when {
                 dtStartIsUtc -> ZoneOffset.UTC
-                else -> dtStartZoneId ?: JalaliDate.TEHRAN_ZONE
+                else -> dtStartZoneId ?: zoneId
             }
-            val tehranDateTime = if (hasTime) {
+            val localDateTime = if (hasTime) {
                 ZonedDateTime.of(sourceDateTime, sourceZone)
-                    .withZoneSameInstant(JalaliDate.TEHRAN_ZONE)
+                    .withZoneSameInstant(zoneId)
                     .toLocalDateTime()
             } else {
                 sourceDateTime
             }
             val jResult = DateConverter.fromGregorian(
-                tehranDateTime.year,
-                tehranDateTime.monthValue,
-                tehranDateTime.dayOfMonth
+                localDateTime.year,
+                localDateTime.monthValue,
+                localDateTime.dayOfMonth
             )
             val recurrence = if (xRecurrence.isNotBlank()) {
                 IcsRecurrenceCodec.parseXRecurrence(xRecurrence, strict)
             } else {
                 IcsRecurrenceCodec.parseStandardRrule(rrule, strict)
             }
-            if (strict && recurrence.type != RecurrenceType.NONE && (dtStartIsUtc || (dtStartZoneId != null && dtStartZoneId != JalaliDate.TEHRAN_ZONE))) {
-                throw IllegalArgumentException("تکرار با منطقهٔ زمانی غیر از تهران پشتیبانی نمی‌شود")
+            if (strict && recurrence.type != RecurrenceType.NONE && (dtStartIsUtc || (dtStartZoneId != null && dtStartZoneId != zoneId))) {
+                throw IllegalArgumentException("تکرار با منطقهٔ زمانی متفاوت از تقویم پشتیبانی نمی‌شود")
             }
             if (strict && recurrence.type in setOf(RecurrenceType.MONTHLY_JALALI, RecurrenceType.YEARLY_JALALI) && recurrence.dayOfMonth != null) {
                 require(recurrence.dayOfMonth == jResult.jalali.day) { "روز تکرار با تاریخ شروع یکسان نیست" }
             }
             if (recurrence.type == RecurrenceType.MONTHLY_GREGORIAN || recurrence.type == RecurrenceType.YEARLY_GREGORIAN) {
-                require(recurrence.dayOfMonth == null || recurrence.dayOfMonth == tehranDateTime.dayOfMonth) {
+                require(recurrence.dayOfMonth == null || recurrence.dayOfMonth == localDateTime.dayOfMonth) {
                     "روز مبنای تکرار میلادی با تاریخ شروع یکسان نیست"
                 }
             }
@@ -338,8 +244,8 @@ object IcsParser {
                 jalaliYear = jResult.jalali.year,
                 jalaliMonth = jResult.jalali.month,
                 jalaliDay = jResult.jalali.day,
-                hour = tehranDateTime.hour,
-                minute = tehranDateTime.minute,
+                hour = localDateTime.hour,
+                minute = localDateTime.minute,
                 recurrence = recurrence,
                 preReminders = preReminders,
                 isEnabled = isEnabled,
@@ -349,43 +255,6 @@ object IcsParser {
             if (strict) throw IllegalArgumentException("یکی از رویدادهای فایل معتبر یا قابل پشتیبانی نیست: ${error.message}", error)
             null
         }
-    }
-
-    fun foldLine(line: String): String {
-        if (line.toByteArray(Charsets.UTF_8).size <= 75) return line
-        val out = StringBuilder()
-        val current = StringBuilder()
-        var byteCount = 0
-        var first = true
-        for (codePoint in line.codePoints().toArray()) {
-            val ch = String(Character.toChars(codePoint))
-            val charBytes = ch.toByteArray(Charsets.UTF_8).size
-            val max = if (first) 75 else 74
-            if (byteCount + charBytes > max && current.isNotEmpty()) {
-                if (!first) out.append("\r\n ")
-                out.append(current)
-                current.clear()
-                byteCount = 0
-                first = false
-            }
-            current.append(ch)
-            byteCount += charBytes
-        }
-        if (current.isNotEmpty()) {
-            if (!first) out.append("\r\n ")
-            out.append(current)
-        }
-        return out.toString()
-    }
-
-    fun escapeIcs(text: String): String {
-        return text
-            .replace("\\", "\\\\")
-            .replace(";", "\\;")
-            .replace(",", "\\,")
-            .replace("\r\n", "\n")
-            .replace("\r", "\n")
-            .replace("\n", "\\n")
     }
 
     fun unescapeIcs(text: String): String {

@@ -7,6 +7,13 @@ import java.io.ByteArrayInputStream
 import java.util.Locale
 
 class AuditRegressionTest {
+
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
     private fun reminder() = Reminder(id = 1, title = "fixture", jalaliYear = 1406,
         jalaliMonth = 1, jalaliDay = 1, hour = 9, minute = 0)
 
@@ -29,7 +36,7 @@ class AuditRegressionTest {
 
     @Test fun literalBackslashNMustSurviveIcsRoundTrip() {
         val value = reminder().copy(description = "folder\\notes")
-        val result = IcsParser.importFromIcsStream(ByteArrayInputStream(IcsParser.exportToIcsString(listOf(value)).toByteArray())).single()
+        val result = IcsParser.importFromIcsStream(ByteArrayInputStream(IcsExporter.exportToIcsString(listOf(value)).toByteArray())).single()
         assertEquals(value.description, result.description)
     }
 
@@ -55,7 +62,7 @@ class AuditRegressionTest {
         val old = Locale.getDefault()
         try {
             Locale.setDefault(Locale.forLanguageTag("fa-IR"))
-            val line = IcsParser.exportToIcsString(listOf(reminder())).lineSequence()
+            val line = IcsExporter.exportToIcsString(listOf(reminder())).lineSequence()
                 .single { it.startsWith("DTSTART;TZID=") }
             assertTrue("Non-ASCII DTSTART: $line", Regex("DTSTART;TZID=Asia/Tehran:[0-9]{8}T[0-9]{6}").matches(line))
         } finally { Locale.setDefault(old) }

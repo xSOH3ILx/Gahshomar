@@ -19,8 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -101,7 +101,7 @@ fun YearMonthPickerDialog(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            Icons.Default.ChevronRight,
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "سال قبل",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -119,7 +119,7 @@ fun YearMonthPickerDialog(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            Icons.Default.ChevronLeft,
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "سال بعد",
                             tint = MaterialTheme.colorScheme.onSurface
                         )

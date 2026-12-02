@@ -13,6 +13,13 @@ import kotlin.random.Random
  */
 class IcsFuzzTest {
 
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
+
     private fun parse(text: String, strict: Boolean = false) =
         IcsParser.importFromIcsStream(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)), strict = strict)
 

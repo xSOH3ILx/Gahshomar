@@ -7,6 +7,13 @@ import java.io.InputStream
 import java.time.LocalDate
 
 class IcsRegressionTest {
+
+    @org.junit.Before
+    fun pinTehranZone() { CalendarTimeZone.current = CalendarTimeZone.TEHRAN }
+
+    @org.junit.After
+    fun resetCalendarZone() { CalendarTimeZone.current = java.time.ZoneId.systemDefault() }
+
     @Test fun invalidNativeGregorianAnchorIsRejected() {
         for ((start, rule) in listOf("20260331" to "MONTHLY_GREGORIAN;DAY=32", "20260228" to "YEARLY_GREGORIAN;DAY=29;INTERVAL=4")) {
             val text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:fixture\r\nDTSTART:${start}T090000\r\nX-SOH3IL-RECURRENCE:$rule;POLICY=SKIP_MONTH\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
@@ -37,7 +44,7 @@ class IcsRegressionTest {
         val reminder = importEvent("20260331T090000", "FREQ=MONTHLY")
         val april30 = DateConverter.fromGregorian(2026, 4, 30).jalali
         assertFalse(JalaliRecurrenceEngine.matchesDate(reminder, april30))
-        val roundTrip = IcsParser.importFromIcsStream(ByteArrayInputStream(IcsParser.exportToIcsString(listOf(reminder)).toByteArray())).single()
+        val roundTrip = IcsParser.importFromIcsStream(ByteArrayInputStream(IcsExporter.exportToIcsString(listOf(reminder)).toByteArray())).single()
         assertEquals(reminder.recurrence, roundTrip.recurrence)
     }
 

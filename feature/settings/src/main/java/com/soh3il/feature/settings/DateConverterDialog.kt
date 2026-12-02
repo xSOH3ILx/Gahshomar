@@ -47,6 +47,7 @@ import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.designsystem.utils.toStandardDigits
 import com.soh3il.core.jalali.DateConverter
 import com.soh3il.core.jalali.JalaliDate
+import com.soh3il.core.jalali.CalendarTimeZone
 import java.time.LocalDate
 
 internal fun parseJalaliConversion(yearText: String, monthText: String, dayText: String): DateConverter.ConversionResult? {
@@ -75,7 +76,7 @@ fun DateConverterDialog(
     onDismiss: () -> Unit
 ) {
     val todayJ = remember { JalaliDate.now() }
-    val todayG = remember { LocalDate.now(JalaliDate.TEHRAN_ZONE) }
+    val todayG = remember { LocalDate.now(CalendarTimeZone.current) }
 
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0=From Jalali, 1=From Gregorian
 

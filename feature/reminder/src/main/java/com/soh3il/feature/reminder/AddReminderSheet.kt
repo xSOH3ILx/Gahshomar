@@ -231,17 +231,19 @@ fun AddReminderSheet(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 // 7. Save CTA Button (M3 Pill shape)
-                Button(
+                ReminderSaveButton(
+                    isEditing = existingReminder != null,
+                    enabled = !isSaving,
                     onClick = {
                         if (title.isBlank()) {
                             showTitleError = true
-                            return@Button
+                            return@ReminderSaveButton
                         }
                         if (title.isNotBlank()) {
                             if (reminderEnabled && recurrenceType == RecurrenceType.NONE &&
                                 selectedDate.toEpochMillis(selectedHour, selectedMinute) <= System.currentTimeMillis()) {
                                 Toast.makeText(context, "زمان یادآور گذشته است؛ زمان آینده انتخاب کنید یا یادآور را غیرفعال کنید.", Toast.LENGTH_LONG).show()
-                                return@Button
+                                return@ReminderSaveButton
                             }
                             val preList = preRemindersForSave(existingReminder)
 
@@ -278,45 +280,15 @@ fun AddReminderSheet(
                             )
                             onSaveReminder(reminder)
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    enabled = !isSaving,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (existingReminder != null) "ذخیره تغییرات" else "ثبت و زمان‌بندی یادآور",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
-                    )
-                }
+                    }
+                )
 
-                // Delete Button (only in edit mode)
                 if (existingReminder != null && onDeleteReminder != null) {
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { showDeleteConfirmDialog = true },
+                    ReminderDeleteButton(
                         enabled = !isSaving,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("حذف این یادآور", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
+                        onClick = { showDeleteConfirmDialog = true }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

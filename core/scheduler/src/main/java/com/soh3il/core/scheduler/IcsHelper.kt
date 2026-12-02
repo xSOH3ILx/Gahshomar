@@ -1,5 +1,6 @@
 package com.soh3il.core.scheduler
 
+import com.soh3il.core.jalali.IcsExporter
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,7 +18,7 @@ object IcsHelper {
     private const val MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024L // 10 MB
 
     fun exportToIcsString(reminders: List<Reminder>): String =
-        IcsParser.exportToIcsString(reminders)
+        IcsExporter.exportToIcsString(reminders)
 
     fun importFromIcsStream(inputStream: InputStream): List<Reminder> =
         IcsParser.importFromIcsStream(inputStream, strict = true)
