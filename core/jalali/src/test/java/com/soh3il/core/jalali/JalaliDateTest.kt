@@ -108,7 +108,16 @@ class JalaliDateTest {
     @Test
     fun testPreModernBorjiCalendarRoundTripsAcrossTheModernBoundary() {
         val lastOldDay = JalaliDate.fromJdn(2424230L)
-        assertEquals(1303, lastOldDay.year)
+        val fixedDay = 2424230L - 1_721_425L
+        val noon = com.soh3il.core.jalali.engine.midday(fixedDay.toInt(), 51.421864)
+        val solar = com.soh3il.core.jalali.engine.solarLongitude(noon)
+        val approx = com.soh3il.core.jalali.engine.estimatePriorSolarLongitude(0.0, noon)
+        val newYear = com.soh3il.core.jalali.engine.persianNewYearOnOrBefore(fixedDay.toInt(), 51.421864)
+        assertEquals(
+            "date=$lastOldDay noon=$noon solar=$solar approx=$approx newYear=$newYear",
+            1303,
+            lastOldDay.year
+        )
         assertEquals(12, lastOldDay.month)
         assertEquals(30, lastOldDay.day)
         assertEquals(2424230L, lastOldDay.toJdn())
