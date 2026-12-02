@@ -7,37 +7,24 @@ import org.junit.Test
 class AlarmRecoveryDecisionTest {
 
     @Test
+    fun overdueAlarmIsCoalescedOnlyWhenNotificationsCanPost() {
+        assertTrue(AlarmScheduler.shouldCoalesceOverdue(recorded = 500L, now = 1_000L, canPostReminders = true))
+        assertFalse(AlarmScheduler.shouldCoalesceOverdue(recorded = 500L, now = 1_000L, canPostReminders = false))
+        assertFalse(AlarmScheduler.shouldCoalesceOverdue(recorded = 0L, now = 1_000L, canPostReminders = true))
+    }
+
+    @Test
     fun lostPendingAlarmIsRearmedEvenWithFutureRecordedTime() {
-        assertTrue(
-            AlarmScheduler.shouldArmRecovery(
-                recorded = 2_000L,
-                now = 1_000L,
-                hasPending = false,
-                canPostReminders = true
-            )
-        )
+        assertTrue(AlarmScheduler.shouldRearmMissing(recorded = 2_000L, hasPending = false))
     }
 
     @Test
     fun liveFutureAlarmIsNotDuplicated() {
-        assertFalse(
-            AlarmScheduler.shouldArmRecovery(
-                recorded = 2_000L,
-                now = 1_000L,
-                hasPending = true,
-                canPostReminders = true
-            )
-        )
-    }
-
-    @Test
-    fun overdueAlarmIsRearmedOnlyWhenNotificationsCanPost() {
-        assertTrue(AlarmScheduler.shouldArmRecovery(500L, 1_000L, hasPending = true, canPostReminders = true))
-        assertFalse(AlarmScheduler.shouldArmRecovery(500L, 1_000L, hasPending = true, canPostReminders = false))
+        assertFalse(AlarmScheduler.shouldRearmMissing(recorded = 2_000L, hasPending = true))
     }
 
     @Test
     fun neverRecordedAlarmIsSeeded() {
-        assertTrue(AlarmScheduler.shouldArmRecovery(0L, 1_000L, hasPending = true, canPostReminders = false))
+        assertTrue(AlarmScheduler.shouldRearmMissing(recorded = 0L, hasPending = true))
     }
 }

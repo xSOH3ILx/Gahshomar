@@ -102,22 +102,29 @@ object AlarmScheduler {
         val canPost = NotificationHelper.canPostReminders(context)
         active.forEach { entity ->
             val recorded = mainPrefs(context).getLong(entity.id.toString(), 0L)
-            if (shouldArmRecovery(recorded, now, hasPendingMainAlarm(context, entity.id), canPost)) {
-                // Upgrade, interrupted scheduling, force-stop, or revoked exact-alarm permission.
-                // Re-arm only future alarms; never invent history.
-                if (JalaliRecurrenceEngine.calculateNextTrigger(entity.toDomain(), now) != null)
+            when {
+                shouldCoalesceOverdue(recorded, now, canPost) ->
+                    // A missed occurrence is delivered once, immediately.
                     scheduleReminder(context, entity.toDomain(), forceRecalculate = true)
+
+                shouldRearmMissing(recorded, hasPendingMainAlarm(context, entity.id)) ->
+                    // Upgrade, interrupted scheduling, force-stop, or revoked exact-alarm
+                    // permission. Re-arm only future alarms; never invent history.
+                    if (JalaliRecurrenceEngine.calculateNextTrigger(entity.toDomain(), now) != null)
+                        scheduleReminder(context, entity.toDomain(), forceRecalculate = true)
             }
         }
         if (NotificationHelper.canPostNotifications(context)) restoreSnoozes(context)
     }
 
-    internal fun shouldArmRecovery(
+    internal fun shouldCoalesceOverdue(
         recorded: Long,
         now: Long,
-        hasPending: Boolean,
         canPostReminders: Boolean
-    ): Boolean = recorded == 0L || !hasPending || (recorded <= now && canPostReminders)
+    ): Boolean = recorded in 1..now && canPostReminders
+
+    internal fun shouldRearmMissing(recorded: Long, hasPending: Boolean): Boolean =
+        recorded == 0L || !hasPending
 
     private fun hasPendingMainAlarm(context: Context, reminderId: Long): Boolean {
         val intent = Intent(context, AlarmReceiver::class.java).apply {
