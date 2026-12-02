@@ -22,6 +22,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.content.Intent
 import android.os.PowerManager
+import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.jalali.JalaliDate
 import com.soh3il.core.scheduler.CalendarKeepAliveService
 import com.soh3il.core.scheduler.MidnightReceiver
@@ -38,14 +39,17 @@ import org.robolectric.Robolectric
 class DateRolloverTest {
     @Test fun midnightAlarmUsesTheSameTehranDayAsTheDisplayedDate() {
         val previous = TimeZone.getDefault()
+        val previousZone = CalendarTimeZone.current
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            CalendarTimeZone.current = CalendarTimeZone.TEHRAN
             SystemClock.setCurrentTimeMillis(Instant.parse("2026-11-15T19:00:00Z").toEpochMilli())
             val context = RuntimeEnvironment.getApplication()
             MidnightScheduler.scheduleMidnightAlarm(context)
             val alarm = requireNotNull(shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).nextScheduledAlarm)
             assertEquals(Instant.parse("2026-11-15T20:30:05Z").toEpochMilli(), alarm.triggerAtTime)
         } finally {
+            CalendarTimeZone.current = previousZone
             TimeZone.setDefault(previous)
         }
     }
