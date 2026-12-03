@@ -24,7 +24,6 @@ import android.content.Intent
 import android.os.PowerManager
 import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.jalali.JalaliDate
-import com.soh3il.core.scheduler.CalendarKeepAliveService
 import com.soh3il.core.scheduler.MidnightReceiver
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
@@ -32,7 +31,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.robolectric.Robolectric
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, instrumentedPackages = ["com.soh3il"])
@@ -165,7 +163,7 @@ class DateRolloverTest {
         assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, pm.getComponentEnabledSetting(old))
     }
 
-    @Test fun persistentNotificationUsesNoClearSilentDefaultChannelAndImmediateBehavior() {
+    @Test fun persistentNotificationUsesNoClearSilentDefaultChannelAndSystemOwnedPosting() {
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         UserPreferences.setPersistentNotificationEnabled(context, true)
@@ -231,29 +229,45 @@ class DateRolloverTest {
         assertTrue(manager.activeNotifications.none { it.id == PersistentNotificationHelper.NOTIFICATION_ID })
     }
 
-    @Test fun keepAliveServicePostsRealNotificationAndWatchdogRecoversMissingNotification(): Unit = runBlocking {
+    @Test fun persistentNotificationArmsAndCancelsTheSweepAlarm() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        UserPreferences.setPersistentNotificationEnabled(context, true)
+        PersistentNotificationHelper.updateNotification(context, emptyList())
+
+        val alarms = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+        fun sweepAlarms() = alarms.scheduledAlarms.mapNotNull { it.operation }.filter {
+            shadowOf(it).savedIntent.action == MidnightReceiver.ACTION_NOTIFICATION_SWEEP
+        }
+        assertTrue(sweepAlarms().isNotEmpty())
+
+        PersistentNotificationHelper.cancelNotification(context)
+        assertTrue(sweepAlarms().isEmpty())
+    }
+
+    @Test fun notificationStaysSystemOwnedAndSweepRecoversMissingNotification(): Unit = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         UserPreferences.setPersistentNotificationEnabled(context, true)
 
-        val controller = Robolectric.buildService(CalendarKeepAliveService::class.java).create().startCommand(0, 0)
-        val service = controller.get()
-        val foregroundNotification = shadowOf(service).lastForegroundNotification
-        assertNotNull(foregroundNotification)
-        assertEquals(JalaliDate.now().toJdn(), foregroundNotification.extras.getLong(PersistentNotificationHelper.EXTRA_DATE_JDN))
-        assertTrue((foregroundNotification.flags and Notification.FLAG_NO_CLEAR) != 0)
-        assertNotNull(foregroundNotification.deleteIntent)
-
+        PersistentNotificationHelper.updateNotification(context, emptyList())
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val posted = manager.activeNotifications.first { it.id == PersistentNotificationHelper.NOTIFICATION_ID }.notification
+        assertEquals(JalaliDate.now().toJdn(), posted.extras.getLong(PersistentNotificationHelper.EXTRA_DATE_JDN))
+        assertTrue((posted.flags and Notification.FLAG_NO_CLEAR) != 0)
+        assertNotNull(posted.deleteIntent)
+        // An FGS-owned notification is deleted together with its service when Android or an OEM
+        // battery manager kills the background process, which is the reported disappearance.
+        assertEquals(0, posted.flags and Notification.FLAG_FOREGROUND_SERVICE)
+
         manager.cancel(PersistentNotificationHelper.NOTIFICATION_ID)
-        MidnightReceiver.refreshNow(context, MidnightReceiver.ACTION_KEEP_ALIVE_WATCHDOG) { emptyList() }
+        MidnightReceiver.refreshNow(context, MidnightReceiver.ACTION_NOTIFICATION_SWEEP) { emptyList() }
         assertNotNull(manager.activeNotifications.firstOrNull { it.id == PersistentNotificationHelper.NOTIFICATION_ID })
 
         UserPreferences.setPersistentNotificationEnabled(context, false)
         manager.cancel(PersistentNotificationHelper.NOTIFICATION_ID)
-        MidnightReceiver.refreshNow(context, MidnightReceiver.ACTION_KEEP_ALIVE_WATCHDOG) { emptyList() }
+        MidnightReceiver.refreshNow(context, MidnightReceiver.ACTION_NOTIFICATION_SWEEP) { emptyList() }
         assertTrue(manager.activeNotifications.none { it.id == PersistentNotificationHelper.NOTIFICATION_ID })
-        controller.destroy()
     }
 
     @Test fun powerSaveAndDndChangesRecoverMissingPersistentNotification() {

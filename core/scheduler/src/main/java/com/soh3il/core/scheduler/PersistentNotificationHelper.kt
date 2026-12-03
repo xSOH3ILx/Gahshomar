@@ -84,28 +84,6 @@ object PersistentNotificationHelper {
         }
     }
 
-    fun hasCachedReminders(): Boolean = lastKnownReminders != null
-
-    fun buildForegroundNotification(context: Context): Notification? {
-        if (!UserPreferences.isPersistentNotificationEnabled(context)) return null
-        createNotificationChannel(context)
-        return PersistentNotificationBuilder.build(context, lastKnownReminders)
-    }
-
-    fun restoreIfMissing(context: Context) {
-        if (!UserPreferences.isPersistentNotificationEnabled(context)) return
-        if (needsRefresh(context)) {
-            synchronized(renderLock) {
-                if (needsRefresh(context)) {
-                    renderNotification(context.applicationContext, lastKnownReminders)
-                }
-            }
-            if (lastKnownReminders == null) {
-                updateNotification(context)
-            }
-        }
-    }
-
     fun repostCachedNotification(context: Context) {
         if (!UserPreferences.isPersistentNotificationEnabled(context)) return
         synchronized(renderLock) {
@@ -118,13 +96,18 @@ object PersistentNotificationHelper {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (!UserPreferences.isPersistentNotificationEnabled(context)) {
+            MidnightScheduler.cancelNotificationSweep(context)
             notificationManager.cancel(NOTIFICATION_ID)
             return
         }
+        // A plain (non-foreground-service) notification survives process death in system_server;
+        // the periodic sweep re-asserts it after OEM notification sweeps or a missed midnight tick.
         createNotificationChannel(context)
         if (!NotificationHelper.canPostNotifications(context, CHANNEL_ID)) {
+            MidnightScheduler.cancelNotificationSweep(context)
             return
         }
+        MidnightScheduler.scheduleNotificationSweep(context)
 
         val notification = PersistentNotificationBuilder.build(context, reminders, summaryUnavailable)
         try {
@@ -196,6 +179,7 @@ object PersistentNotificationHelper {
         synchronized(renderLock) {
             generation++
             lastKnownReminders = null
+            MidnightScheduler.cancelNotificationSweep(context)
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.cancel(NOTIFICATION_ID)
         }

@@ -78,7 +78,6 @@ class MainActivity : ComponentActivity() {
                 recoverMissedAlarms()
                 if (UserPreferences.isPersistentNotificationEnabled(this)) {
                     com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(this)
-                    com.soh3il.core.scheduler.CalendarKeepAliveService.start(this)
                 }
             }
         }
@@ -363,7 +362,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         integrationRefreshVersion++
         recoverMissedAlarms()
-        com.soh3il.core.scheduler.CalendarKeepAliveService.start(this)
         com.soh3il.core.scheduler.LiveIconHelper.updateLiveIcon(this)
         com.soh3il.core.scheduler.MidnightScheduler.scheduleMidnightAlarm(this)
         com.soh3il.calendar.widget.CalendarAppWidgetProvider.requestUpdate(this)

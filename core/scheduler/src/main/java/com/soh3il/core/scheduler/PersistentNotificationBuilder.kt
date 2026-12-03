@@ -176,7 +176,6 @@ internal object PersistentNotificationBuilder {
                 }
             )
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setContentIntent(contentPendingIntent)
@@ -197,7 +196,6 @@ internal object PersistentNotificationBuilder {
             .setContentText(if (showOnLockscreen) shortSummary else "محتوای تقویم پنهان است")
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setAutoCancel(false)
             .setSilent(true)

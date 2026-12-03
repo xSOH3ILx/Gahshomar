@@ -32,7 +32,7 @@ class MidnightReceiver : BroadcastReceiver() {
         private const val TAG = "MidnightReceiver"
         const val ACTION_MIDNIGHT_TICK = "com.soh3il.calendar.ACTION_MIDNIGHT_TICK"
         const val ACTION_NOTIFICATION_DISMISSED = "com.soh3il.calendar.ACTION_NOTIFICATION_DISMISSED"
-        const val ACTION_KEEP_ALIVE_WATCHDOG = MidnightScheduler.ACTION_KEEP_ALIVE_WATCHDOG
+        const val ACTION_NOTIFICATION_SWEEP = MidnightScheduler.ACTION_NOTIFICATION_SWEEP
         const val ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
@@ -41,7 +41,7 @@ class MidnightReceiver : BroadcastReceiver() {
         private val INTERNAL_ACTIONS = setOf(
             ACTION_MIDNIGHT_TICK,
             ACTION_NOTIFICATION_DISMISSED,
-            ACTION_KEEP_ALIVE_WATCHDOG
+            ACTION_NOTIFICATION_SWEEP
         )
 
         private val RESCHEDULE_ACTIONS = setOf(
@@ -94,36 +94,35 @@ class MidnightReceiver : BroadcastReceiver() {
                 Soh3ilDatabase.getInstance(context).reminderDao().getAllActiveRemindersSync().map { it.toDomain() }
             }
         ) {
-            if (action == ACTION_KEEP_ALIVE_WATCHDOG) {
-                if (!UserPreferences.isPersistentNotificationEnabled(context)) {
-                    MidnightScheduler.cancelKeepAliveWatchdog(context)
-                    CalendarKeepAliveService.stop(context)
+            val persistentEnabled = UserPreferences.isPersistentNotificationEnabled(context)
+
+            if (action == ACTION_NOTIFICATION_SWEEP) {
+                if (!persistentEnabled) {
+                    MidnightScheduler.cancelNotificationSweep(context)
+                    PersistentNotificationHelper.cancelNotification(context)
                     return
                 }
-                MidnightScheduler.scheduleKeepAliveWatchdog(context)
-                if (!CalendarKeepAliveService.isRunning()) {
-                    CalendarKeepAliveService.start(context)
+                if (!NotificationHelper.canPostNotifications(context, PersistentNotificationHelper.CHANNEL_ID)) {
+                    MidnightScheduler.cancelNotificationSweep(context)
+                    return
                 }
+                // Always reschedule first so a failure below cannot end the sweep chain.
+                MidnightScheduler.scheduleNotificationSweep(context)
                 if (!PersistentNotificationHelper.needsRefresh(context)) {
                     return
                 }
             }
 
-            if (action == ACTION_NOTIFICATION_DISMISSED && !UserPreferences.isPersistentNotificationEnabled(context)) {
-                CalendarKeepAliveService.stop(context)
+            if (!persistentEnabled &&
+                (action == ACTION_NOTIFICATION_DISMISSED || action == ACTION_NOTIFICATION_SWEEP)
+            ) {
                 PersistentNotificationHelper.cancelNotification(context)
                 return
             }
 
             MidnightScheduler.scheduleMidnightAlarm(context)
-            // Keep-alive service must stay active whenever persistent notification is enabled.
-            try {
-                CalendarKeepAliveService.start(context)
-            } catch (error: Exception) {
-                Log.w(TAG, "Keep-alive service start refused: ${error.javaClass.simpleName}")
-            }
             val notificationTicket = PersistentNotificationHelper.beginRefresh(context)
-            if (action != ACTION_KEEP_ALIVE_WATCHDOG) {
+            if (action != ACTION_NOTIFICATION_SWEEP) {
                 requestWidgetUpdate(context)
             }
             val activeReminders = try {
@@ -137,7 +136,7 @@ class MidnightReceiver : BroadcastReceiver() {
             }
 
             PersistentNotificationHelper.finishRefresh(context, notificationTicket, activeReminders)
-            if (action == ACTION_NOTIFICATION_DISMISSED || action == ACTION_KEEP_ALIVE_WATCHDOG) return
+            if (action == ACTION_NOTIFICATION_DISMISSED || action == ACTION_NOTIFICATION_SWEEP) return
 
             if (action in RESCHEDULE_ACTIONS) {
                 AlarmMigration.migrate(context)

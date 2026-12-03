@@ -12,10 +12,10 @@ import com.soh3il.core.jalali.JalaliDate
 object MidnightScheduler {
 
     const val ACTION_MIDNIGHT_TICK = "com.soh3il.calendar.ACTION_MIDNIGHT_TICK"
-    const val ACTION_KEEP_ALIVE_WATCHDOG = "com.soh3il.calendar.ACTION_KEEP_ALIVE_WATCHDOG"
+    const val ACTION_NOTIFICATION_SWEEP = "com.soh3il.calendar.ACTION_NOTIFICATION_SWEEP"
     private const val REQUEST_CODE_MIDNIGHT = 9999
-    private const val REQUEST_CODE_WATCHDOG = 9998
-    private const val DEFAULT_WATCHDOG_INTERVAL_MS = 30L * 60L * 1000L
+    private const val REQUEST_CODE_SWEEP = 9998
+    private const val DEFAULT_SWEEP_INTERVAL_MS = 30L * 60L * 1000L
 
     /**
      * Schedules the next exact midnight tick (00:00:05) to update the persistent notification,
@@ -75,49 +75,47 @@ object MidnightScheduler {
     }
 
     /**
-     * Schedules a lightweight watchdog alarm to recover the persistent notification and
-     * keep-alive service if an OEM battery manager or task removal terminated them.
+     * Schedules the periodic notification sweep. The date notification is posted as a plain
+     * system-owned notification (not a foreground-service notification), so it survives process
+     * death; this alarm only heals the cases the system cannot signal us about (an OEM clearing
+     * ongoing notifications or dropping the midnight tick) and re-asserts the date rollover.
      */
-    fun scheduleKeepAliveWatchdog(context: Context, delayMillis: Long = DEFAULT_WATCHDOG_INTERVAL_MS) {
+    fun scheduleNotificationSweep(context: Context, delayMillis: Long = DEFAULT_SWEEP_INTERVAL_MS) {
         if (!UserPreferences.isPersistentNotificationEnabled(context)) {
-            cancelKeepAliveWatchdog(context)
+            cancelNotificationSweep(context)
             return
         }
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, MidnightReceiver::class.java).apply {
-            action = ACTION_KEEP_ALIVE_WATCHDOG
+            action = ACTION_NOTIFICATION_SWEEP
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE_WATCHDOG,
+            REQUEST_CODE_SWEEP,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerAtMillis = System.currentTimeMillis() + delayMillis.coerceAtLeast(1_000L)
         try {
-            if (delayMillis <= 60_000L) {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-                }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
             } else {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
             }
         } catch (_: SecurityException) {
-            android.util.Log.w("MidnightScheduler", "exact alarm permission revoked; keep-alive watchdog uses inexact alarm")
+            android.util.Log.w("MidnightScheduler", "exact alarm permission revoked; notification sweep uses inexact alarm")
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
         }
     }
 
-    fun cancelKeepAliveWatchdog(context: Context) {
+    fun cancelNotificationSweep(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, MidnightReceiver::class.java).apply {
-            action = ACTION_KEEP_ALIVE_WATCHDOG
+            action = ACTION_NOTIFICATION_SWEEP
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE_WATCHDOG,
+            REQUEST_CODE_SWEEP,
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         ) ?: return

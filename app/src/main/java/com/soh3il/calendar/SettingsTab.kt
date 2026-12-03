@@ -10,7 +10,6 @@ import com.soh3il.core.database.preferences.UserPreferences
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.model.AppTheme
 import com.soh3il.core.model.Reminder
-import com.soh3il.core.scheduler.CalendarKeepAliveService
 import com.soh3il.core.scheduler.IcsHelper
 import com.soh3il.core.scheduler.MidnightReceiver
 import com.soh3il.core.scheduler.PersistentNotificationHelper
@@ -54,9 +53,7 @@ internal fun SettingsTab(
         onPersistentNotificationToggled = { enabled ->
             if (enabled) {
                 PersistentNotificationHelper.updateNotification(context, reminders)
-                CalendarKeepAliveService.start(context)
             } else {
-                CalendarKeepAliveService.stop(context)
                 PersistentNotificationHelper.cancelNotification(context)
             }
             CalendarAppWidgetProvider.requestUpdate(context)

@@ -7,8 +7,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -523,7 +521,7 @@
             <intent-filter>
                 <action android:name="com.soh3il.calendar.ACTION_MIDNIGHT_TICK" />
                 <action android:name="com.soh3il.calendar.ACTION_NOTIFICATION_DISMISSED" />
-                <action android:name="com.soh3il.calendar.ACTION_KEEP_ALIVE_WATCHDOG" />
+                <action android:name="com.soh3il.calendar.ACTION_NOTIFICATION_SWEEP" />
             </intent-filter>
         </receiver>
 
@@ -613,16 +611,6 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_calendar_agenda_info" />
         </receiver>
-        <!-- Persian-calendar parity: sticky foreground owner of the persistent date notification. -->
-        <service
-            android:name="com.soh3il.core.scheduler.CalendarKeepAliveService"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="persistent_date_notification" />
-        </service>
     </application>
 
 </manifest>
