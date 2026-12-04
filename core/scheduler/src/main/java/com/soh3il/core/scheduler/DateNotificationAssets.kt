@@ -30,10 +30,10 @@ internal object DateNotificationAssets {
         }
         canvas.drawRoundRect(fullRect, cornerRadius, cornerRadius, bgPaint)
 
-        // نوار بالایی نام ماه — طلایی خورشیدی با متن تیره برای خوانایی بالا در هر دو تم و صفحه‌قفل
+        // نوار بالایی نام ماه — فسفری نئونی هم‌رنگ عدد آیکون با متن تیره برای خوانایی در هر دو تم و صفحه‌قفل
         val headerHeight = sizePx * 0.34f
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(251, 191, 36)
+            color = Color.rgb(57, 255, 20)
             style = Paint.Style.FILL
         }
         val headerPath = android.graphics.Path().apply {

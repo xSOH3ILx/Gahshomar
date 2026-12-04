@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dynamic_icon_background">#5B626A</color>
-    <color name="dynamic_icon_digit">#D7FF4A</color>
+    <color name="dynamic_icon_background">#121212</color>
+    <color name="dynamic_icon_digit">#39FF14</color>
     <color name="widget_surface">#F1F5F9</color>
     <color name="widget_surface_high">#E2E8F0</color>
     <color name="widget_surface_stroke">#CBD5E1</color>
