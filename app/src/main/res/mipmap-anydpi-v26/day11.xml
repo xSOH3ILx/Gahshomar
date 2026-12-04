@@ -4,13 +4,11 @@
     <foreground>
         <inset
             android:drawable="@drawable/ic_launcher_day_11"
-            android:inset="18%"
-            android:tint="@color/dynamic_icon_digit" />
+            android:inset="18%" />
     </foreground>
     <monochrome>
         <inset
             android:drawable="@drawable/ic_launcher_day_11"
-            android:inset="18%"
-            android:tint="@color/dynamic_icon_digit" />
+            android:inset="18%" />
     </monochrome>
 </adaptive-icon>
