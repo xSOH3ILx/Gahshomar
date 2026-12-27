@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
                 var editingReminderId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var slotHour by rememberSaveable { mutableStateOf<Int?>(null) }
                 var selectedCalendarJdn by rememberSaveable { mutableStateOf(com.soh3il.core.jalali.JalaliDate.now().toJdn()) }
                 var navigationDateJdn by rememberSaveable { mutableStateOf<Long?>(null) }
                 var reminderSession by rememberSaveable { mutableStateOf(0) }
@@ -175,6 +176,7 @@ class MainActivity : ComponentActivity() {
                     onProceed = { destination ->
                         reminderSession++
                         currentTab = 0
+                        slotHour = null
                         selectedCalendarJdn = destination.date.toJdn()
                         navigationDateJdn = destination.date.toJdn()
                         val target = reminders.firstOrNull { it.id == destination.reminderId }
@@ -199,17 +201,11 @@ class MainActivity : ComponentActivity() {
                 var birthJdn by rememberSaveable { mutableStateOf(UserPreferences.getBirthJdn(context)) }
                 var showBirthDatePicker by rememberSaveable { mutableStateOf(false) }
                 if (showBirthDatePicker) {
-                    val birthDate = com.soh3il.core.jalali.JalaliDate.fromJdn(birthJdn ?: com.soh3il.core.jalali.JalaliDate.now().toJdn())
-                    com.soh3il.feature.calendar.dialogs.YearMonthPickerDialog(
-                        currentYear = birthDate.year,
-                        currentMonth = birthDate.month,
-                        onDismiss = { showBirthDatePicker = false },
-                        onConfirm = { year, month ->
-                            birthJdn = com.soh3il.core.jalali.JalaliDate(year, month, 1).toJdn()
-                            UserPreferences.setBirthJdn(context, birthJdn)
-                            showBirthDatePicker = false
-                        },
-                    )
+                    com.soh3il.feature.calendar.BirthDateDialog(birthJdn, { showBirthDatePicker = false }) {
+                        birthJdn = it
+                        UserPreferences.setBirthJdn(context, it)
+                        showBirthDatePicker = false
+                    }
                 }
 
                 val currentVersion = remember { installedVersion(context) }
@@ -229,11 +225,13 @@ class MainActivity : ComponentActivity() {
                     if (openAddReminderTrigger) {
                         currentTab = 0
                         editingReminderId = null
+                        slotHour = null
                         selectedCalendarJdn = com.soh3il.core.jalali.JalaliDate.now().toJdn()
                         showAddSheet = true
                         openAddReminderTrigger = false
                     } else if (openTodayTrigger) {
                         currentTab = 0
+                        slotHour = null
                         selectedCalendarJdn = com.soh3il.core.jalali.JalaliDate.now().toJdn()
                         navigationDateJdn = selectedCalendarJdn
                         openTodayTrigger = false
@@ -260,7 +258,14 @@ class MainActivity : ComponentActivity() {
                                     additionalOccasions = contactBirthdays,
                                     birthJdn = birthJdn,
                                     onSetBirthDate = { showBirthDatePicker = true },
+                                    onAddAt = { date, hour ->
+                                        selectedCalendarJdn = date.toJdn()
+                                        slotHour = hour
+                                        editingReminderId = null
+                                        showAddSheet = true
+                                    },
                                     onAddReminderClick = { date ->
+                                        slotHour = null
                                         selectedCalendarJdn = date.toJdn()
                                         editingReminderId = null
                                         showAddSheet = true
@@ -323,12 +328,14 @@ class MainActivity : ComponentActivity() {
                             androidx.compose.runtime.key(reminderSession) {
                                 ReminderEntrySheet(
                                     selectedDate = selectedCalendarDate,
+                                    slotHour = slotHour,
                                     existingReminder = editingReminder,
                                     context = context,
                                     db = db,
                                     coroutineScope = coroutineScope,
                                     snackbarHostState = snackbarHostState,
                                     onDismiss = {
+                                        slotHour = null
                                         showAddSheet = false
                                         editingReminderId = null
                                     },

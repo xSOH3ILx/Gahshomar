@@ -1,5 +1,7 @@
 package com.soh3il.core.scheduler
 
+import androidx.core.graphics.withClip
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -17,7 +19,7 @@ internal object DateNotificationAssets {
     fun createDateBadgeBitmap(context: Context, today: JalaliDate): Bitmap {
         val density = context.resources.displayMetrics.density
         val sizePx = (72 * density).toInt().coerceAtLeast(144)
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         val cornerRadius = sizePx * 0.24f
@@ -48,10 +50,9 @@ internal object DateNotificationAssets {
                 android.graphics.Path.Direction.CW
             )
         }
-        canvas.save()
-        canvas.clipRect(0f, 0f, sizePx.toFloat(), headerHeight)
-        canvas.drawPath(headerPath, headerPaint)
-        canvas.restore()
+        canvas.withClip(0f, 0f, sizePx.toFloat(), headerHeight) {
+            drawPath(headerPath, headerPaint)
+        }
 
         // متن نام ماه خورشیدی
         val monthText = today.monthNameFa

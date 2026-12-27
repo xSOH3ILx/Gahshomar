@@ -1,5 +1,6 @@
 package com.soh3il.calendar.widget
 
+import androidx.core.graphics.toColorInt
 import android.content.Context
 import android.util.SizeF
 import android.view.View
@@ -39,7 +40,7 @@ internal object WidgetDateRenderers {
             setViewVisibility(R.id.compact_day_of_week, if (size.height >= 110) View.VISIBLE else View.GONE)
             setViewVisibility(R.id.compact_month_name, if (size.height >= 96) View.VISIBLE else View.GONE)
             if (todayCount > 0 && size.height >= 132) {
-                WidgetSurface.fittedText(context, this, R.id.compact_reminder_badge, "${todayCount.toPersianDigits()} یادآور", pillInk, innerWidthDp, 16f, 10.5f, options, minSp = 8.5f)
+                WidgetSurface.fittedText(context, this, R.id.compact_reminder_badge, "${todayCount.toPersianDigits()} یادآور", pillInk, innerWidthDp, 24f, 11f, options, minSp = 11f)
                 setViewVisibility(R.id.compact_reminder_badge, View.VISIBLE)
             } else {
                 setViewVisibility(R.id.compact_reminder_badge, View.GONE)
@@ -92,7 +93,7 @@ internal object WidgetDateRenderers {
             val occasions = occasionsToday.joinToString("، ") { it.titleFa }
             val incompleteLunar = !IranianHolidays.hasOfficialLunarHolidays(data.today.year)
             val occasionText = if (incompleteLunar) {
-                listOf(occasions, "تعطیلات قمری این سال کامل نیست").filter { it.isNotEmpty() }.joinToString("؛ ")
+                listOf(occasions, if (IranianHolidays.hasLunarData(data.today.year)) "تعطیلات قمری برآوردی است" else "تعطیلات قمری این سال کامل نیست").filter { it.isNotEmpty() }.joinToString("؛ ")
             } else {
                 occasions.ifEmpty { "امروز مناسبتی ثبت نشده" }
             }
@@ -123,7 +124,7 @@ internal object WidgetDateRenderers {
         val eventsByDate = occurrences.groupBy { it.date }
         val rows = (first.dayOfWeek - 1 + first.daysInMonth + 6) / 7
         val warning = !IranianHolidays.hasOfficialLunarHolidays(first.year)
-        val gridHeight = size.height - 80 - if (warning) 16 else 0
+        val gridHeight = size.height - 80 - if (warning) 32 else 0
         val interactive = size.width - 20 >= 7 * 48 && gridHeight >= rows * 48
         val showAdd = size.width >= 300f
         val showEventLabels = options.showReminders && !options.hideTitles &&
@@ -137,14 +138,19 @@ internal object WidgetDateRenderers {
         return RemoteViews(context.packageName, R.layout.widget_calendar_month).apply {
             WidgetSurface.apply(context, this, size, options)
             WidgetSurface.fittedText(
-                context, this, R.id.month_warning, "تعطیلات قمری این سال کامل نیست",
-                colors.holiday, size.width - 20, 16f, 10f, options,
+                context, this, R.id.month_warning, if (IranianHolidays.hasLunarData(first.year)) "تعطیلات قمری برآوردی است" else "تعطیلات قمری این سال کامل نیست",
+                colors.holiday, size.width - 20, 24f, 11f, options, minSp = 11f,
             )
             setViewVisibility(R.id.month_warning, if (warning) View.VISIBLE else View.GONE)
 
             val titleWidthDp = (size.width - (if (showAdd) 228f else 180f)).coerceAtLeast(48f)
             val titleDesired = if (isCurrentMonth) 16f else 15f
-            setTextViewText(R.id.month_subtitle, gregorianMonthRange(first, last))
+            val subtitle = gregorianMonthRange(first, last)
+            val showSubtitle = titleWidthDp >= 120f &&
+                context.resources.configuration.fontScale * options.textScale <= 1.15f
+            setViewVisibility(R.id.month_subtitle, if (showSubtitle) View.VISIBLE else View.GONE)
+            setContentDescription(R.id.month_title, "$titleText، $subtitle، بازگشت به ماه جاری")
+            setTextViewText(R.id.month_subtitle, subtitle)
             setTextColor(R.id.month_subtitle, colors.secondary)
             if (isCurrentMonth) {
                 setViewVisibility(R.id.month_title_bg, View.GONE)
@@ -211,10 +217,11 @@ internal object WidgetDateRenderers {
                 textScale = options.textScale,
             )
             setImageViewBitmap(R.id.month_grid_canvas, bitmap)
-            for (row in WidgetViewIds.monthRows.indices) {
-                setViewVisibility(WidgetViewIds.monthRows[row], if (interactive && row < rows) View.VISIBLE else View.GONE)
-            }
+            setViewVisibility(R.id.month_touch_grid, if (interactive) View.VISIBLE else View.GONE)
             if (interactive) {
+                for (index in 35..41) {
+                    setViewVisibility(WidgetViewIds.monthCells[index], if (rows == 6) View.VISIBLE else View.GONE)
+                }
                 for (row in 0 until rows) for (column in 0..6) {
                     val date = first.plusDays((row * 7 + column - (first.dayOfWeek - 1)).toLong())
                     val overlay = WidgetViewIds.monthCells[row * 7 + column]
@@ -238,7 +245,7 @@ internal object WidgetDateRenderers {
         val counts = if (options.showReminders) data.occurrences(first, 7).groupingBy { it.date }.eachCount() else emptyMap()
         val warning = (0..6).any { !IranianHolidays.hasOfficialLunarHolidays(first.plusDays(it.toLong()).year) }
         val weekdayRowHeight = 22
-        val gridHeight = size.height - 60 - weekdayRowHeight - if (warning) 16 else 0
+        val gridHeight = size.height - 60 - weekdayRowHeight - if (warning) 32 else 0
         val interactive = size.width - 20 >= 7 * 48 && gridHeight >= 48
         val weekLabel = if (first.month == last.month) {
             "هفتهٔ ${first.day.toPersianDigits()} تا ${last.day.toPersianDigits()} ${last.monthNameFa}"
@@ -249,8 +256,8 @@ internal object WidgetDateRenderers {
         return RemoteViews(context.packageName, R.layout.widget_calendar_week).apply {
             WidgetSurface.apply(context, this, size, options)
             WidgetSurface.fittedText(
-                context, this, R.id.week_warning, "تعطیلات قمری این هفته کامل نیست",
-                colors.holiday, size.width - 20, 16f, 10f, options,
+                context, this, R.id.week_warning, if ((0..6).any { first.plusDays(it.toLong()).year == 1407 }) "تعطیلات قمری برآوردی است" else "تعطیلات قمری این هفته کامل نیست",
+                colors.holiday, size.width - 20, 24f, 11f, options, minSp = 11f,
             )
             setViewVisibility(R.id.week_warning, if (warning) View.VISIBLE else View.GONE)
             WidgetSurface.fittedText(
@@ -264,7 +271,7 @@ internal object WidgetDateRenderers {
             setOnClickPendingIntent(R.id.week_widget_root, WidgetNavigation.pending(context, id, WidgetDestination(data.today)))
             val colWidthDp = ((size.width - 20f) / 7f).coerceAtLeast(24f)
             val fullWeekdaySp = WidgetSurface.fitText(context, "چهارشنبه", colWidthDp, 22f, 12f * options.textScale, bold = true, minSp = 4f)
-            val useFullWeekdays = fullWeekdaySp >= 9f
+            val useFullWeekdays = fullWeekdaySp >= 11f
             val weekdaySp = if (useFullWeekdays) {
                 fullWeekdaySp
             } else {
@@ -334,7 +341,7 @@ internal object WidgetDateRenderers {
     }
 
     private fun parseWidgetColor(value: String): Int? =
-        runCatching { android.graphics.Color.parseColor(value) }.getOrNull()
+        runCatching { value.toColorInt() }.getOrNull()
 
     private fun description(date: JalaliDate, today: JalaliDate, holiday: Boolean, count: Int): String = buildList {
         add(WidgetSurface.fullDate(date))

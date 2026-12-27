@@ -10,6 +10,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReminderDraftStateTest {
+    @Test fun agendaTimeFollowsTheClockUntilTheUserChoosesNotificationMode() {
+        val date = JalaliDate(1405, 8, 24)
+        val now = date.toEpochMillis(10, 15)
+        val draft = ReminderDraftState(date, null, initialHour = 10)
+        draft.chooseTime(10, 10, now)
+        assertFalse(draft.reminderEnabled)
+        draft.chooseTime(10, 20, now)
+        assertTrue(draft.reminderEnabled)
+        draft.chooseNotification(false)
+        val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+        val saved = with(ReminderDraftState.Saver) { scope.save(draft) }!!
+        val restored = ReminderDraftState.Saver.restore(saved)!!
+        assertEquals(date, restored.selectedDate)
+        assertEquals(20, restored.selectedMinute)
+        restored.chooseTime(10, 30, now)
+        assertFalse(restored.reminderEnabled)
+    }
+
     @Test fun changingOnlyTheTitlePreservesAllImportedPreReminders() {
         val original = Reminder(id = 2, title = "fixture", jalaliYear = 1405, jalaliMonth = 8,
             jalaliDay = 24, hour = 9, minute = 0, preReminders = listOf(

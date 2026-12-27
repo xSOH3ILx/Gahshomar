@@ -66,6 +66,26 @@ class WidgetRenderingLocalTest {
         }
     }
 
+    @Test fun monthTouchTargetsMatchTheRtlCanvasForFiveAndSixWeeks() {
+        for (weeks in 5..6) {
+            val first = (1..12).map { JalaliDate(1405, it, 1) }
+                .first { (it.dayOfWeek - 1 + it.daysInMonth + 6) / 7 == weeks }
+            val root = render(WidgetKind.MONTH, 420, 440, 1f, WidgetOptions(monthJdn = first.toJdn()))
+            val canvas = root.findViewById<View>(R.id.month_grid_canvas)
+            WidgetViewIds.monthCells.forEachIndexed { index, id ->
+                val cell = root.findViewById<View>(id)
+                if (index >= weeks * 7) {
+                    assertEquals(View.GONE, cell.visibility)
+                } else {
+                    assertFalse(cell.contentDescription.isNullOrBlank())
+                    assertEquals((6.5f - index % 7) * canvas.width / 7, cell.left + cell.width / 2f, 2f)
+                    assertEquals((index / 7 + .5f) * canvas.height / weeks, cell.top + cell.height / 2f, 2f)
+                    assertTrue(cell.hasOnClickListeners())
+                }
+            }
+        }
+    }
+
     @Test fun ordinaryOccasionIsNotColoredAsAHoliday() {
         val root = render(WidgetKind.MONTH, 400, 400, 1f)
         val friday = (1..date.daysInMonth).first { JalaliDate(date.year, date.month, it).dayOfWeek == 7 }
@@ -256,4 +276,15 @@ class WidgetRenderingLocalTest {
         assertFits(WidgetKind.AGENDA, 240, 200, listOf(R.id.agenda_title))
     }
 
+
+    @Test fun monthSubtitleFitsOrIsIncludedInAccessibleTitle() {
+        for (scale in listOf(1f, 1.5f)) {
+            val root = render(WidgetKind.MONTH, 400, 400, scale)
+            val sub = root.findViewById<TextView>(R.id.month_subtitle)
+            val title = root.findViewById<TextView>(R.id.month_title)
+            assertTrue(title.contentDescription.contains(sub.text))
+            if (scale == 1f) assertEquals(View.VISIBLE, sub.visibility)
+            if (sub.visibility == View.VISIBLE) assertTrue(sub.layout.height <= sub.height)
+        }
+    }
 }

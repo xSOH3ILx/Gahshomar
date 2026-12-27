@@ -1,6 +1,10 @@
 package com.soh3il.calendar.integrations
 
 import android.Manifest
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import android.content.Context
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -48,23 +52,50 @@ internal fun rememberCalendarSyncAction(
         }
     }
 
+    var target by remember { mutableStateOf<CalendarProviderSync.Destination?>(null) }
     if (confirmSync) {
+        var options by remember { mutableStateOf<List<CalendarProviderSync.Destination>?>(null) }
+        LaunchedEffect(Unit) {
+            options = try {
+                withContext(Dispatchers.IO) { CalendarProviderSync.destinations(context) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
         AlertDialog(
             onDismissRequest = { confirmSync = false },
+            title = { Text("تقویم مقصد را انتخاب کنید") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (options == null) Text("در حال دریافت تقویم‌ها…")
+                    if (options?.isEmpty() == true) Text("تقویم قابل ویرایش پیدا نشد. دسترسی تقویم را بررسی کنید.")
+                    options.orEmpty().forEach { option ->
+                        TextButton(onClick = { target = option; confirmSync = false }) { Text(option.name) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirmSync = false }) { Text("انصراف") } }
+        )
+    }
+    target?.let { destination ->
+        AlertDialog(
+            onDismissRequest = { target = null },
             title = { Text("تأیید به‌روزرسانی تقویم") },
-            text = { Text("این عملیات عنوان، توضیح، تاریخ و تکرار رویدادهای ثبت‌شده توسط گاه‌شمار خورشیدی را با اطلاعات برنامه جایگزین می‌کند. ویرایش‌های دستی همین موارد در تقویم دستگاه ممکن است از بین بروند. حذف رویدادهای قدیمی بعداً جداگانه نمایش داده می‌شود و تأیید مستقل می‌خواهد.") },
-            dismissButton = { TextButton(onClick = { confirmSync = false }) { Text("انصراف") } },
+            text = { Text("مقصد انتخابی، ${destination.name}\nاین عملیات عنوان، توضیح، تاریخ و تکرار رویدادهای ثبت‌شده توسط گاه‌شمار خورشیدی را با اطلاعات برنامه جایگزین می‌کند. ویرایش‌های دستی همین موارد در تقویم دستگاه ممکن است از بین بروند. حذف رویدادهای قدیمی بعداً جداگانه نمایش داده می‌شود و تأیید مستقل می‌خواهد.") },
+            dismissButton = { TextButton(onClick = { target = null }) { Text("انصراف") } },
             confirmButton = { TextButton(onClick = {
-                confirmSync = false
+                target = null
                 if (!busy) {
                     busy = true
                     scope.launch {
                         try {
                             val (count, plan) = withContext(Dispatchers.IO) {
                                 val current = db.reminderDao().getAllRemindersSync().map { it.toDomain() }
-                                val count = CalendarProviderSync.syncReminders(context, current).getOrThrow()
+                                val count = CalendarProviderSync.syncReminders(context, current, destination.id).getOrThrow()
                                 val active = db.reminderDao().getAllActiveRemindersSync().map { it.id }.toSet()
-                                count to CalendarCleanup.preview(context, active)
+                                count to CalendarCleanup.preview(context, active, destination.id)
                             }
                             Toast.makeText(context, "${count.toPersianDigits()} یادآور ثبت یا به‌روزرسانی شد", Toast.LENGTH_LONG).show()
                             if (plan.candidates.isNotEmpty()) preview = plan
@@ -107,6 +138,6 @@ internal fun rememberCalendarSyncAction(
 
     return {
         if (!hasCalendarAccess()) requestPermission()
-        else if (!busy && preview == null) confirmSync = true
+        else if (!busy && preview == null && target == null) confirmSync = true
     }
 }

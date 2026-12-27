@@ -43,20 +43,11 @@ fun computeAgeCountdown(
     val birth = birthJdn?.let(JalaliDate::fromJdn)
     var state = AgeCountdownState()
     if (birth != null && today >= birth) {
-        var years = today.year - birth.year
-        var months = today.month - birth.month
-        var days = today.day - birth.day
-        if (days < 0) {
-            months -= 1
-            val prevYear = if (today.month == 1) today.year - 1 else today.year
-            val prevMonth = if (today.month == 1) 12 else today.month - 1
-            days += JalaliDate.daysInMonth(prevYear, prevMonth)
-        }
-        if (months < 0) {
-            years -= 1
-            months += 12
-        }
-        if (years < 0) years = 0
+        var fullMonths = (today.year - birth.year) * 12 + today.month - birth.month
+        if (birth.plusMonths(fullMonths) > today) fullMonths--
+        val years = fullMonths / 12
+        val months = fullMonths % 12
+        val days = (today.toJdn() - birth.plusMonths(fullMonths).toJdn()).toInt()
 
         val maxDaysThisYear = JalaliDate.daysInMonth(today.year, birth.month)
         var nextBirthday = JalaliDate(today.year, birth.month, minOf(birth.day, maxDaysThisYear))

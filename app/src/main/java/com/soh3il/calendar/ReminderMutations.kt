@@ -23,6 +23,10 @@ internal object ReminderMutations {
             if (error !is IOException && error !is IllegalArgumentException && error !is SecurityException) throw error
             return Result.failure(error)
         }
+        return importReminders(context, db, imported)
+    }
+
+    suspend fun importReminders(context: Context, db: Soh3ilDatabase, imported: List<Reminder>): Result<Pair<Int, Int>> {
         try {
             imported.filter { it.isEnabled && it.recurrence.type != RecurrenceType.NONE }.forEach {
                 requireNotNull(JalaliRecurrenceEngine.calculateNextTrigger(it)) { "قاعدهٔ تکرار یکی از رویدادها معتبر نیست" }
@@ -45,7 +49,7 @@ internal object ReminderMutations {
     }
 
     private fun importIdentity(reminder: Reminder): Pair<Reminder, List<Long>> =
-        reminder.copy(id = 0L, isEnabled = true, nextTriggerEpochMillis = 0L, preReminders = emptyList()) to
+        reminder.copy(id = 0L, showCountdown = false, isEnabled = true, nextTriggerEpochMillis = 0L, preReminders = emptyList()) to
             reminder.preReminders.map { it.toMinutes() }.distinct().sorted()
 
     suspend fun save(context: Context, db: Soh3ilDatabase, reminder: Reminder) {

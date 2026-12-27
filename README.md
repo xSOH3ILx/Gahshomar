@@ -7,7 +7,7 @@
 <img src="docs/branding/gahshomar-app-icon.png" alt="لوگوی گاه‌شمار خورشیدی" width="112" height="112" />
 
 ![Platform](https://img.shields.io/badge/Platform-Android%20(API%2026%2B)-2563EB?style=for-the-badge&logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/License-All%20Rights%20Reserved%20(Contribution--Only)-DC2626?style=for-the-badge)
 
@@ -39,6 +39,10 @@
 - **پیش‌یادآورهای منعطف**: انتخاب از بین گزینه‌های آماده یا ثبت زمان دلخواه (دقیقه، ساعت یا روز قبل از رویداد) به‌همراه پیش‌یادآور پیش‌فرض در تنظیمات.
 - **ساعات سکوت (Quiet Hours)** و **تعویق قابل تنظیم (Snooze)**، صدای زنگ دلخواه، و اقدام‌های مستقیم «انجام شد» و «تعویق» روی اعلان یادآور.
 - زمان‌بندی دقیق با `AlarmManager.setExactAndAllowWhileIdle` و بازیابی خودکار پس از راه‌اندازی مجدد یا به‌روزرسانی سیستم.
+
+### برنامهٔ روزانه
+- روز را در تقویم ماهانه انتخاب کنید و به «روزانه» بروید. روی ساعت دلخواه بزنید و برای تنظیم دقیقه از «تغییر ساعت» استفاده کنید. در ساعت‌های گذشته، ثبت بدون اعلان پیش‌فرض است.
+- برای ویرایش یا حذف، رویداد را در جدول ساعتی لمس کنید. ویرایش یادآور تکراری روی کل مجموعه اعمال می‌شود.
 
 ### تب «رویدادها» و شمارش معکوس انتخابی
 - نمایش یکپارچه رویدادها و مناسبت‌های پیش‌رو به‌همراه جستجوی بلادرنگ و فیلتر دسته‌بندی رنگی.

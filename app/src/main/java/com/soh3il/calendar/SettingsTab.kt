@@ -59,17 +59,29 @@ internal fun SettingsTab(
             CalendarAppWidgetProvider.requestUpdate(context)
         },
         onExportIcsClick = {
-            try {
-                IcsHelper.shareIcsFile(context, reminders)
-            } catch (_: Exception) {
-                Toast.makeText(context, "فایل خروجی ساخته نشد؛ اطلاعات یادآورها را بررسی کنید.", Toast.LENGTH_LONG).show()
+            coroutineScope.launch {
+                try {
+                    IcsHelper.shareIcsFile(context, reminders)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    Toast.makeText(context, "فایل خروجی ساخته نشد؛ اطلاعات یادآورها را بررسی کنید.", Toast.LENGTH_LONG).show()
+                }
             }
         },
+        backupControls = { BackupControls(context, db) },
         onAutoBackupToggled = { enabled ->
             UserPreferences.setAutoBackupEnabled(context, enabled)
+            BackupJob.reconcile(context)
             if (enabled) {
                 coroutineScope.launch(Dispatchers.IO) {
-                    IcsHelper.runAutoBackupIfNeeded(context, reminders)
+                    try {
+                        BackupJob.backup(context)
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        withContext(Dispatchers.Main) { Toast.makeText(context, "پشتیبان‌گیری انجام نشد", Toast.LENGTH_LONG).show() }
+                    }
                 }
             }
         },

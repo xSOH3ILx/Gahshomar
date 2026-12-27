@@ -38,43 +38,77 @@ object IcsHelper {
         } ?: throw java.io.IOException("فایل تقویم باز نشد")
     }
 
-    fun shareIcsFile(context: Context, reminders: List<Reminder>) {
-        val icsData = exportToIcsString(reminders)
-        val exportDir = File(context.cacheDir, "calendar_exports").apply { if (!exists()) mkdirs() }
-        val file = File(exportDir, "SOH3IL_Calendar_Export.ics")
-        file.writeText(icsData, Charsets.UTF_8)
-
-        val uri: Uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/calendar"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    suspend fun shareIcsFile(context: Context, reminders: List<Reminder>) {
+        val uris = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "calendar_exports").apply { mkdirs() }
+            dir.listFiles().orEmpty().filter {
+                it.name.startsWith("Gahshomar_") && it.extension == "ics" &&
+                    System.currentTimeMillis() - it.lastModified() > 86_400_000L
+            }.forEach { it.delete() }
+            val files = writeParts(dir, "Gahshomar_${System.currentTimeMillis()}", reminders)
+            ArrayList(files.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
         }
-
-        context.startActivity(Intent.createChooser(shareIntent, "اشتراک فایل تقویم"))
+        val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
+            else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        intent.type = "text/calendar"
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "اشتراک فایل تقویم"))
     }
 
-    fun runAutoBackupIfNeeded(context: Context, reminders: List<Reminder>) {
-        if (!UserPreferences.isAutoBackupEnabled(context)) return
-        val last = UserPreferences.getAutoBackupLastAt(context)
-        val now = System.currentTimeMillis()
-        val dayMs = 24L * 60L * 60L * 1000L
-        if (last != 0L && now - last < dayMs) return
+    private fun writeParts(dir: File, prefix: String, reminders: List<Reminder>): List<File> {
+        val files = mutableListOf<File>()
         try {
-            val icsData = exportToIcsString(reminders)
-            val baseDir = context.getExternalFilesDir(null) ?: context.filesDir
-            val backupDir = File(baseDir, "backups").apply { if (!exists()) mkdirs() }
-            val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date(now))
-            File(backupDir, "SOH3IL_backup_$stamp.ics").writeText(icsData, Charsets.UTF_8)
-            backupDir.listFiles()?.sortedByDescending { it.name }?.drop(7)?.forEach { it.delete() }
-            UserPreferences.setAutoBackupLastAt(context, now)
-        } catch (e: Exception) {
-            android.util.Log.w("IcsHelper", "auto backup failed", e)
+            IcsExporter.exportParts(reminders).forEachIndexed { index, text ->
+                val file = File(dir, "${prefix}_part${index + 1}.ics")
+                files.add(file)
+                file.writeText(text)
+            }
+            return files
+        } catch (error: Exception) {
+            files.forEach { it.delete() }
+            throw error
         }
+    }
+
+    fun backupDue(context: Context): Boolean {
+        val last = UserPreferences.getAutoBackupLastAt(context)
+        return UserPreferences.isAutoBackupEnabled(context) &&
+            (last == 0L || System.currentTimeMillis() - last >= 86_400_000L)
+    }
+
+    private fun directory(context: Context) = File(context.getExternalFilesDir(null) ?: context.filesDir, "backups")
+
+    @Synchronized
+    fun backups(context: Context): List<List<File>> =
+        directory(context).listFiles().orEmpty().filter {
+            it.isFile && it.name.startsWith("SOH3IL_backup_") && it.extension == "ics"
+        }.groupBy { it.nameWithoutExtension.substringBefore("_part") }
+            .toSortedMap(reverseOrder()).values.mapNotNull { group ->
+                val ordered = group.sortedBy { it.nameWithoutExtension.substringAfter("_part").substringBefore("_of").toIntOrNull() }
+                val expected = ordered.first().nameWithoutExtension.substringAfterLast("_of", "1").toIntOrNull()
+                ordered.takeIf { it.size == expected }
+            }
+
+    @Synchronized
+    fun runAutoBackupIfNeeded(context: Context, reminders: List<Reminder>) {
+        if (!backupDue(context)) return
+        val now = System.currentTimeMillis()
+        val dir = directory(context).apply { mkdirs() }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date(now))
+        val staging = File(dir, ".pending").apply { mkdirs() }
+        val parts = writeParts(staging, "SOH3IL_backup_$stamp", reminders)
+        val moved = mutableListOf<File>()
+        try {
+            parts.forEach { part ->
+                val target = File(dir, "${part.nameWithoutExtension}_of${parts.size}.ics")
+                check(part.renameTo(target))
+                moved.add(target)
+            }
+        } catch (error: Exception) {
+            moved.forEach { it.delete() }
+            throw error
+        }
+        UserPreferences.setAutoBackupLastAt(context, now)
+        backups(context).drop(7).flatten().forEach { it.delete() }
     }
 }

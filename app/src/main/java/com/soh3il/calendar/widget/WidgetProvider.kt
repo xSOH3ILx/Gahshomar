@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import com.soh3il.core.jalali.JalaliDate
 import com.soh3il.core.scheduler.MidnightScheduler
@@ -62,7 +62,7 @@ abstract class WidgetProvider : AppWidgetProvider() {
         fun monthAction(context: Context, id: Int, delta: Int): PendingIntent {
             val intent = Intent(context, MonthCalendarWidgetProvider::class.java).apply {
                 action = ACTION_MONTH
-                data = Uri.parse("soh3il-widget://$id/month/$delta")
+                data = "soh3il-widget://$id/month/$delta".toUri()
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 putExtra(EXTRA_DELTA, delta)
             }

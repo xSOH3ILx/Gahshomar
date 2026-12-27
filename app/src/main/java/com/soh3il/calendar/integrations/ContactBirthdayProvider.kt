@@ -13,7 +13,9 @@ import kotlinx.coroutines.withContext
 
 object ContactBirthdayProvider {
     @SuppressLint("Recycle")
-    suspend fun loadForSolarYear(context: Context, solarYear: Int): Result<List<Occasion>> = withContext(Dispatchers.IO) {
+    suspend fun loadForSolarYear(context: Context, solarYear: Int) = loadYears(context, setOf(solarYear))
+
+    suspend fun loadYears(context: Context, years: Set<Int>): Result<List<Occasion>> = withContext(Dispatchers.IO) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             return@withContext Result.failure(SecurityException("مجوز دسترسی به مخاطبین صادر نشده است"))
         }
@@ -36,7 +38,7 @@ object ContactBirthdayProvider {
                 while (cursor.moveToNext()) {
                     val contactId = cursor.getString(contactIdIndex)
                     val displayName = cursor.getString(nameIndex).orEmpty().ifBlank { "مخاطب" }
-                    BirthdayDates.inSolarYear(cursor.getString(dateIndex).orEmpty(), solarYear).forEach { date ->
+                    years.flatMap { BirthdayDates.inSolarYear(cursor.getString(dateIndex).orEmpty(), it) }.forEach { date ->
                         result += Occasion(
                             id = "contact-birthday-$contactId-${date.format("YYYY-MM-DD")}",
                             jalaliDate = date.format("YYYY-MM-DD"),

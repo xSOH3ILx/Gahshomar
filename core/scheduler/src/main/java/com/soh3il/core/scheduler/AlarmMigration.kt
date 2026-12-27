@@ -1,5 +1,6 @@
 package com.soh3il.core.scheduler
 
+import androidx.core.content.edit
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -37,7 +38,7 @@ object AlarmMigration {
             }
         }
         reminders.filter { it.isEnabled }.forEach { AlarmScheduler.scheduleReminder(context, it) }
-        prefs.edit().putBoolean("uri_identity", true).apply()
+        prefs.edit { putBoolean("uri_identity", true) }
     }
 
     internal fun legacyPending(context: Context, id: Long, offset: Int): PendingIntent? =

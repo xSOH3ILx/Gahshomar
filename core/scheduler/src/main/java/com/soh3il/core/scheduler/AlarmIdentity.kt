@@ -1,5 +1,7 @@
 package com.soh3il.core.scheduler
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.content.Context
 import android.net.Uri
 
@@ -7,14 +9,14 @@ import android.net.Uri
 internal object AlarmIdentity {
     const val LEGACY_SNOOZE = 1L
     fun uri(reminderId: Long, offset: Int, kind: String): Uri =
-        Uri.parse("soh3il://reminder/$reminderId/$kind/$offset")
+        "soh3il://reminder/$reminderId/$kind/$offset".toUri()
 
     fun notificationTag(reminderId: Long, offset: Int) = "reminder:$reminderId:$offset"
 
     private fun prefs(context: Context) = context.getSharedPreferences("pending_snoozes", Context.MODE_PRIVATE)
 
     fun rememberSnooze(context: Context, reminderId: Long, triggerAt: Long) {
-        prefs(context).edit().putLong(reminderId.toString(), triggerAt).apply()
+        prefs(context).edit { putLong(reminderId.toString(), triggerAt) }
     }
 
     fun hasSnooze(context: Context, reminderId: Long, triggerAt: Long): Boolean =
@@ -26,6 +28,6 @@ internal object AlarmIdentity {
     }.toMap()
 
     fun clearSnooze(context: Context, reminderId: Long) {
-        prefs(context).edit().remove(reminderId.toString()).apply()
+        prefs(context).edit { remove(reminderId.toString()) }
     }
 }

@@ -1,6 +1,7 @@
 package com.soh3il.core.database.preferences
 
 import android.content.Context
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import com.soh3il.core.model.AppTheme
 
@@ -35,7 +36,7 @@ object UserPreferences {
     }
 
     fun setTheme(context: Context, theme: AppTheme) {
-        getPrefs(context).edit().putString(KEY_THEME, theme.name).apply()
+        getPrefs(context).edit { putString(KEY_THEME, theme.name) }
     }
 
     fun isAmoled(context: Context): Boolean {
@@ -43,7 +44,7 @@ object UserPreferences {
     }
 
     fun setAmoled(context: Context, isAmoled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_AMOLED, isAmoled).apply()
+        getPrefs(context).edit { putBoolean(KEY_AMOLED, isAmoled) }
     }
 
     fun getNotificationSoundUri(context: Context): String? {
@@ -55,11 +56,11 @@ object UserPreferences {
     }
 
     fun setNotificationSound(context: Context, uri: String?, title: String) {
-        getPrefs(context).edit()
-            .putString(KEY_NOTIFICATION_SOUND_URI, uri)
-            .putString(KEY_NOTIFICATION_SOUND_TITLE, title)
-            .putBoolean(KEY_NOTIFICATION_SOUND_SILENT, uri == null)
-            .apply()
+        getPrefs(context).edit {
+            putString(KEY_NOTIFICATION_SOUND_URI, uri)
+            putString(KEY_NOTIFICATION_SOUND_TITLE, title)
+            putBoolean(KEY_NOTIFICATION_SOUND_SILENT, uri == null)
+        }
     }
 
     fun isNotificationSoundSilent(context: Context): Boolean = getPrefs(context).getBoolean(
@@ -69,7 +70,7 @@ object UserPreferences {
         getPrefs(context).getLong(KEY_NOTIFICATION_CHANNEL_REVISION, 0L)
 
     fun setNotificationChannelRevision(context: Context, revision: Long) {
-        getPrefs(context).edit().putLong(KEY_NOTIFICATION_CHANNEL_REVISION, revision).apply()
+        getPrefs(context).edit { putLong(KEY_NOTIFICATION_CHANNEL_REVISION, revision) }
     }
 
     fun isPersistentNotificationEnabled(context: Context): Boolean {
@@ -77,7 +78,7 @@ object UserPreferences {
     }
 
     fun setPersistentNotificationEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_PERSISTENT_NOTIFICATION, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_PERSISTENT_NOTIFICATION, enabled) }
     }
 
     fun isLiveIconEnabled(context: Context): Boolean {
@@ -85,7 +86,7 @@ object UserPreferences {
     }
 
     fun setLiveIconEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_LIVE_ICON, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_LIVE_ICON, enabled) }
     }
 
     fun isDynamicNotificationIconEnabled(context: Context): Boolean {
@@ -93,35 +94,35 @@ object UserPreferences {
     }
 
     fun setDynamicNotificationIconEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean("pref_dynamic_notif_icon", enabled).apply()
+        getPrefs(context).edit { putBoolean("pref_dynamic_notif_icon", enabled) }
     }
 
     fun isLockscreenCalendarEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_LOCKSCREEN_CALENDAR, true)
 
     fun setLockscreenCalendarEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_LOCKSCREEN_CALENDAR, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_LOCKSCREEN_CALENDAR, enabled) }
     }
 
     fun isPersistentGregorianEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_PERSISTENT_GREGORIAN, true)
 
     fun setPersistentGregorianEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_PERSISTENT_GREGORIAN, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_PERSISTENT_GREGORIAN, enabled) }
     }
 
     fun isPersistentHijriEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_PERSISTENT_HIJRI, true)
 
     fun setPersistentHijriEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_PERSISTENT_HIJRI, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_PERSISTENT_HIJRI, enabled) }
     }
 
     fun isContactBirthdaysEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_CONTACT_BIRTHDAYS, false)
 
     fun setContactBirthdaysEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_CONTACT_BIRTHDAYS, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_CONTACT_BIRTHDAYS, enabled) }
     }
 
     /** Jalali day number of the user's birth date, or null when not set. */
@@ -129,9 +130,9 @@ object UserPreferences {
         getPrefs(context).getLong(KEY_BIRTH_JDN, 0L).takeIf { it != 0L }
 
     fun setBirthJdn(context: Context, jdn: Long?) {
-        val edit = getPrefs(context).edit()
-        if (jdn == null) edit.remove(KEY_BIRTH_JDN) else edit.putLong(KEY_BIRTH_JDN, jdn)
-        edit.apply()
+        getPrefs(context).edit {
+            if (jdn == null) remove(KEY_BIRTH_JDN) else putLong(KEY_BIRTH_JDN, jdn)
+        }
     }
 
     private const val KEY_SNOOZE_MINUTES = "pref_snooze_minutes"
@@ -150,7 +151,7 @@ object UserPreferences {
         getPrefs(context).getInt(KEY_SNOOZE_MINUTES, 10)
 
     fun setSnoozeMinutes(context: Context, minutes: Int) {
-        getPrefs(context).edit().putInt(KEY_SNOOZE_MINUTES, minutes).apply()
+        getPrefs(context).edit { putInt(KEY_SNOOZE_MINUTES, minutes) }
     }
 
     val DEFAULT_REMINDER_OPTIONS_MINUTES = listOf(-1, 0, 5, 10, 15, 30, 60)
@@ -159,56 +160,56 @@ object UserPreferences {
         getPrefs(context).getInt(KEY_DEFAULT_REMINDER_MINUTES, -1)
 
     fun setDefaultReminderMinutes(context: Context, minutes: Int) {
-        getPrefs(context).edit().putInt(KEY_DEFAULT_REMINDER_MINUTES, minutes).apply()
+        getPrefs(context).edit { putInt(KEY_DEFAULT_REMINDER_MINUTES, minutes) }
     }
 
     fun isQuietHoursEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_QUIET_HOURS_ENABLED, false)
 
     fun setQuietHoursEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_QUIET_HOURS_ENABLED, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_QUIET_HOURS_ENABLED, enabled) }
     }
 
     fun getQuietStartMinute(context: Context): Int =
         getPrefs(context).getInt(KEY_QUIET_START_MINUTE, 22 * 60)
 
     fun setQuietStartMinute(context: Context, minuteOfDay: Int) {
-        getPrefs(context).edit().putInt(KEY_QUIET_START_MINUTE, minuteOfDay).apply()
+        getPrefs(context).edit { putInt(KEY_QUIET_START_MINUTE, minuteOfDay) }
     }
 
     fun getQuietEndMinute(context: Context): Int =
         getPrefs(context).getInt(KEY_QUIET_END_MINUTE, 7 * 60)
 
     fun setQuietEndMinute(context: Context, minuteOfDay: Int) {
-        getPrefs(context).edit().putInt(KEY_QUIET_END_MINUTE, minuteOfDay).apply()
+        getPrefs(context).edit { putInt(KEY_QUIET_END_MINUTE, minuteOfDay) }
     }
 
     fun isAutoBackupEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
 
     fun setAutoBackupEnabled(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled).apply()
+        getPrefs(context).edit { putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled) }
     }
 
     fun getAutoBackupLastAt(context: Context): Long =
         getPrefs(context).getLong(KEY_AUTO_BACKUP_LAST, 0L)
 
     fun setAutoBackupLastAt(context: Context, epochMillis: Long) {
-        getPrefs(context).edit().putLong(KEY_AUTO_BACKUP_LAST, epochMillis).apply()
+        getPrefs(context).edit { putLong(KEY_AUTO_BACKUP_LAST, epochMillis) }
     }
 
     fun getCalendarZone(context: Context): String =
         getPrefs(context).getString(KEY_CALENDAR_ZONE, "DEVICE") ?: "DEVICE"
 
     fun setCalendarZone(context: Context, zone: String) {
-        getPrefs(context).edit().putString(KEY_CALENDAR_ZONE, zone).apply()
+        getPrefs(context).edit { putString(KEY_CALENDAR_ZONE, zone) }
     }
 
     fun getWidgetTheme(context: Context): String =
         getPrefs(context).getString(KEY_WIDGET_THEME, "SYSTEM") ?: "SYSTEM"
 
     fun setWidgetTheme(context: Context, themeName: String) {
-        getPrefs(context).edit().putString(KEY_WIDGET_THEME, themeName).apply()
+        getPrefs(context).edit { putString(KEY_WIDGET_THEME, themeName) }
     }
 
     fun isQuietPeriodActive(context: Context, minuteOfDay: Int): Boolean {

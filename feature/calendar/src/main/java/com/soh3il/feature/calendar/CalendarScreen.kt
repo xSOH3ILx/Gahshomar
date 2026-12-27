@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +50,6 @@ import com.soh3il.core.model.Reminder
 import com.soh3il.feature.calendar.components.CalendarHeader
 import com.soh3il.feature.calendar.components.MonthGridView
 import com.soh3il.feature.calendar.components.SelectedDayDetails
-import com.soh3il.feature.calendar.components.WeekdaysRow
 import com.soh3il.feature.calendar.dialogs.YearMonthPickerDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -66,6 +66,7 @@ fun CalendarScreen(
     birthJdn: Long? = null,
     onSetBirthDate: () -> Unit = {},
     onDisplayedYearChanged: (Int) -> Unit = {},
+    onAddAt: (JalaliDate, Int) -> Unit = { date, _ -> onAddReminderClick(date) },
     requestedJdn: Long? = null,
     onNavigationHandled: () -> Unit = {}
 ) {
@@ -74,7 +75,7 @@ fun CalendarScreen(
     var displayedDate by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(today) }
     var selectedDate by rememberSaveable(stateSaver = dateSaver) { mutableStateOf(today) }
     var totalDragDistance by remember { mutableFloatStateOf(0f) }
-    var viewMode by rememberSaveable { mutableIntStateOf(0) } // 0=Month Grid, 1=Agenda View
+    var viewMode by rememberSaveable { mutableIntStateOf(0) } // Month, day, events
     var showYearMonthPicker by rememberSaveable { mutableStateOf(false) }
 
     fun selectDisplayedMonth() {
@@ -127,33 +128,21 @@ fun CalendarScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
-                SegmentedButton(
-                    selected = viewMode == 0,
-                    onClick = { viewMode = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    icon = {} // [LOCKED RULE] Checkmark removed per user requirement
-                ) {
-                    Text(
-                        text = "تقویم ماهانه",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (viewMode == 0) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                SegmentedButton(
-                    selected = viewMode == 1,
-                    onClick = { viewMode = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    icon = {} // [LOCKED RULE] Checkmark removed per user requirement
-                ) {
-                    Text(
-                        text = "رویدادها",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (viewMode == 1) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                listOf("تقویم ماهانه", "روزانه", "رویدادها").forEachIndexed { index, label ->
+                    SegmentedButton(
+                        selected = viewMode == index,
+                        onClick = { viewMode = index },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                        icon = {},
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (viewMode == index) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
 
@@ -202,9 +191,6 @@ fun CalendarScreen(
                                     }
                                 )
                             }
-
-                            // 2. Weekdays bar
-                            WeekdaysRow()
 
                             // 3. Days Grid with Horizontal Swipe gesture
                             Box(
@@ -255,6 +241,16 @@ fun CalendarScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                    } else if (mode == 1) {
+                        DayAgenda(
+                            date = selectedDate,
+                            today = today,
+                            occasions = selectedDayOccasions,
+                            reminders = reminders,
+                            onDate = { selectedDate = it; displayedDate = it },
+                            onAdd = onAddAt,
+                            onOpen = onReminderClick
+                        )
                     } else {
                         // Agenda / Events View
                         AgendaView(

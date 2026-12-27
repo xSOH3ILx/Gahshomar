@@ -1,5 +1,6 @@
 package com.soh3il.calendar.widget
 
+import androidx.core.graphics.createBitmap
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -150,7 +151,7 @@ internal object WidgetSurface {
         val strokeWidth = 1f * density
         val inset = strokeWidth / 2f
 
-        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = ColorUtils.setAlphaComponent(color.surface, (255 * options.opacity).roundToInt())

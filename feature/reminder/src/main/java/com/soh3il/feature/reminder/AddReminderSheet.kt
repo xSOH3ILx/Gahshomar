@@ -71,16 +71,18 @@ fun AddReminderSheet(
     onDismiss: () -> Unit,
     onSaveReminder: (Reminder) -> Unit,
     onDeleteReminder: ((Reminder) -> Unit)? = null,
+    initialHour: Int? = null,
     isSaving: Boolean = false
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     var showTitleError by remember { mutableStateOf(false) }
 
-    val draft = rememberSaveable(existingReminder?.id, saver = ReminderDraftState.Saver) {
+    val draft = rememberSaveable(existingReminder?.id, initialDate, initialHour, saver = ReminderDraftState.Saver) {
         ReminderDraftState(
             initialDate,
             existingReminder,
+            initialHour = initialHour,
             defaultPreReminderMinutes = if (existingReminder == null) {
                 com.soh3il.core.database.preferences.UserPreferences.getDefaultReminderMinutes(context)
             } else null
@@ -110,7 +112,7 @@ fun AddReminderSheet(
                 ) {
                     Column {
                         Text(
-                            text = if (existingReminder != null) "ویرایش یادآور" else "افزودن یادآور جدید",
+                            text = if (existingReminder != null) "ویرایش یادآور" else if (initialHour != null) "ثبت رویداد" else "افزودن یادآور جدید",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -216,8 +218,10 @@ fun AddReminderSheet(
                     ) {
                         FarsiSwitchRow(
                             title = "یادآور فعال باشد",
+                            subtitle = if (!reminderEnabled && recurrenceType != RecurrenceType.NONE)
+                                "تا فعال شدن یادآور، تکرارها در تقویم نمایش داده نمی‌شوند." else null,
                             checked = reminderEnabled,
-                            onCheckedChange = { reminderEnabled = it },
+                            onCheckedChange = { chooseNotification(it) },
                             enabled = !isSaving
                         )
                         FarsiSwitchRow(
@@ -233,6 +237,7 @@ fun AddReminderSheet(
                 // 7. Save CTA Button (M3 Pill shape)
                 ReminderSaveButton(
                     isEditing = existingReminder != null,
+                    eventOnly = !reminderEnabled,
                     enabled = !isSaving,
                     onClick = {
                         if (title.isBlank()) {
@@ -302,8 +307,7 @@ fun AddReminderSheet(
                 initialMinute = selectedMinute,
                 onDismiss = { showTimePickerDialog = false },
                 onConfirm = { h, m ->
-                    selectedHour = h
-                    selectedMinute = m
+                    chooseTime(h, m)
                     showTimePickerDialog = false
                 }
             )

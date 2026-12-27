@@ -19,11 +19,12 @@ fun rememberContactBirthdays(
     refreshVersion: Int
 ): List<Occasion> {
     var birthdays by remember { mutableStateOf<List<Occasion>>(emptyList()) }
-    LaunchedEffect(solarYear, enabled, permissionGranted, refreshVersion) {
+    val today = com.soh3il.core.jalali.JalaliDate.now()
+    LaunchedEffect(today.year, solarYear, enabled, permissionGranted, refreshVersion) {
         if (!enabled || !permissionGranted) {
             birthdays = emptyList()
         } else {
-            ContactBirthdayProvider.loadForSolarYear(context, solarYear).fold(
+            ContactBirthdayProvider.loadYears(context, agendaYears(today, solarYear)).fold(
                 onSuccess = { birthdays = it },
                 onFailure = {
                     birthdays = emptyList()
@@ -34,3 +35,6 @@ fun rememberContactBirthdays(
     }
     return birthdays
 }
+
+internal fun agendaYears(today: com.soh3il.core.jalali.JalaliDate, displayed: Int): Set<Int> =
+    (today.plusDays(-365).year..today.plusDays(730).year).toSet() + displayed

@@ -9,12 +9,12 @@ import com.soh3il.core.model.Reminder
 
 class WidgetSnapshot(val now: Long, val reminders: List<Reminder>) {
     val today: JalaliDate = JalaliDate.fromEpochMillis(now)
-    private val occasionCache = mutableMapOf<Pair<Int, Int>, List<Occasion>>()
+    private val occasionCache = mutableMapOf<Pair<Int, Int>, Map<String, List<Occasion>>>()
     private val occurrenceCache = mutableMapOf<Pair<Long, Int>, List<CalendarOccurrence>>()
 
     fun occasions(date: JalaliDate): List<Occasion> = occasionCache.getOrPut(date.year to date.month) {
-        IranianHolidays.getOccasionsForMonth(date.year, date.month)
-    }.filter { it.jalaliDate == date.format("YYYY-MM-DD") }
+        IranianHolidays.getOccasionsForMonth(date.year, date.month).groupBy { it.jalaliDate }
+    }[date.format("YYYY-MM-DD")].orEmpty()
 
     fun occurrences(start: JalaliDate, days: Int): List<CalendarOccurrence> =
         occurrenceCache.getOrPut(start.toJdn() to days) { CalendarOccurrences.between(reminders, start, days) }

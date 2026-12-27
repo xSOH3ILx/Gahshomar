@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 object CalendarProviderSync {
-    suspend fun syncReminders(context: Context, reminders: List<Reminder>): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun syncReminders(context: Context, reminders: List<Reminder>, destination: Long? = null): Result<Int> = withContext(Dispatchers.IO) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -38,7 +38,7 @@ object CalendarProviderSync {
                 } else anchor
                 Triple(reminder, rule, start)
             }
-            val calendarId = findWritableCalendarId(context) ?:
+            val calendarId = findWritableCalendarId(context, destination) ?:
                 return@withContext Result.failure(IllegalStateException("تقویم قابل ویرایش پیدا نشد"))
             var synced = 0
             export.forEach { (reminder, rrule, start) ->
@@ -65,8 +65,8 @@ object CalendarProviderSync {
                     val updated = context.contentResolver.update(
                         CalendarContract.Events.CONTENT_URI,
                         values,
-                        "${CalendarContract.Events._ID} = ?",
-                        arrayOf(existingId.toString())
+                        "${CalendarContract.Events._ID} = ? AND ${CalendarContract.Events.CALENDAR_ID} = ?",
+                        arrayOf(existingId.toString(), calendarId.toString())
                     )
                     if (updated != 1) throw IOException("رویداد تقویم به‌روزرسانی نشد؛ دوباره تلاش کنید.")
                     CalendarContract.Events.CONTENT_URI.buildUpon().appendPath(existingId.toString()).build()
@@ -87,7 +87,7 @@ object CalendarProviderSync {
     }
 
     @SuppressLint("Recycle")
-    internal fun findWritableCalendarId(context: Context): Long? {
+    internal fun findWritableCalendarId(context: Context, destination: Long? = null): Long? {
         val projection = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
         context.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI,
@@ -96,9 +96,31 @@ object CalendarProviderSync {
             arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),
             "${CalendarContract.Calendars._ID} ASC"
         )?.use { cursor ->
-            if (cursor.moveToFirst()) return cursor.getLong(0)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                if (destination == null || destination == id) return id
+            }
         }
         return null
+    }
+
+    internal data class Destination(val id: Long, val name: String)
+
+    internal fun destinations(context: Context): List<Destination> {
+        val columns = arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME)
+        return context.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI, columns,
+            "${CalendarContract.Calendars.VISIBLE} = 1 AND ${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?",
+            arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString()), columns[1]
+        )?.use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(Destination(cursor.getLong(0), listOfNotNull(cursor.getString(1), cursor.getString(2))
+                        .distinct().joinToString(" — ")))
+                }
+            }
+        }.orEmpty()
     }
 
     @SuppressLint("Recycle")

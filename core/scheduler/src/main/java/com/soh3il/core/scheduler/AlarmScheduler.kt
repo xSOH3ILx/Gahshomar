@@ -1,5 +1,6 @@
 package com.soh3il.core.scheduler
 
+import androidx.core.content.edit
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -140,8 +141,8 @@ object AlarmScheduler {
     }
 
     private fun mainPrefs(context: Context) = context.getSharedPreferences("scheduled_main_alarms", Context.MODE_PRIVATE)
-    private fun rememberMain(context: Context, id: Long, at: Long) { mainPrefs(context).edit().putLong(id.toString(), at).apply() }
-    fun clearMain(context: Context, id: Long) { mainPrefs(context).edit().remove(id.toString()).apply() }
+    private fun rememberMain(context: Context, id: Long, at: Long) { mainPrefs(context).edit { putLong(id.toString(), at) } }
+    fun clearMain(context: Context, id: Long) { mainPrefs(context).edit { remove(id.toString()) } }
 
     /**
      * Schedules the next exact alarm. Uses setExactAndAllowWhileIdle, never setAlarmClock,

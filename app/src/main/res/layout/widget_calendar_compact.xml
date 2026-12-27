@@ -79,7 +79,7 @@
                 android:ellipsize="end"
                 android:fontFamily="@font/vazirmatn_medium"
                 android:maxLines="1"
-                android:textSize="9sp"
+                android:textSize="11sp"
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>

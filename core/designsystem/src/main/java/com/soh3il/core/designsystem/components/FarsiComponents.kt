@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun FarsiBadge(
     text: String,
+    modifier: Modifier = Modifier,
     isHoliday: Boolean = false,
-    modifier: Modifier = Modifier
 ) {
     val bgColor = if (isHoliday) {
         MaterialTheme.colorScheme.errorContainer
@@ -115,12 +115,12 @@ fun FarsiCard(
 @Composable
 fun FarsiSwitchRow(
     title: String,
-    subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     Row(
         modifier = modifier
@@ -169,11 +169,11 @@ fun FarsiSwitchRow(
 @Composable
 fun FarsiAccordion(
     title: String,
-    summary: String? = null,
     expanded: Boolean,
     onExpandedChange: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    summary: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     FarsiCard(modifier = modifier.animateContentSize()) {
         Column {

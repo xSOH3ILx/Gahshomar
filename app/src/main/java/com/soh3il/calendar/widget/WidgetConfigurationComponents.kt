@@ -121,7 +121,6 @@ internal fun WidgetPreview(kind: WidgetKind, options: WidgetOptions, modifier: M
                     setAppWidget(-1, info)
                     setPadding(0, 0, 0, 0)
                     importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                    setOnTouchListener { _, _ -> true }
                 }
             },
             update = { frame ->

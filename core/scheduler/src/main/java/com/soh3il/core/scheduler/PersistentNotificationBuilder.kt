@@ -66,7 +66,8 @@ internal object PersistentNotificationBuilder {
         val lunarIncomplete = !IranianHolidays.hasOfficialLunarHolidays(today.year)
         val lineOccasions = if (occasions.isNotEmpty()) {
             "${rlm}رویدادها: " + occasions.joinToString("، ") { it.titleFa } +
-                if (lunarIncomplete) " (اطلاعات قمری ناقص است)" else ""
+                if (lunarIncomplete && IranianHolidays.hasLunarData(today.year)) " (تعطیلات قمری برآوردی)"
+                else if (lunarIncomplete) " (اطلاعات قمری ناقص است)" else ""
         } else {
             null
         }

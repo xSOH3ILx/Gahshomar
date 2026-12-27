@@ -141,4 +141,13 @@ class CalendarExportTest {
         assertTrue(provider.updated.isEmpty()); assertTrue(provider.inserted.isEmpty())
     }
 
+
+    @Test fun missingSelectedCalendarNeverFallsBackToAnotherAccount() = runBlocking {
+        val provider = provider()
+        val rows = listOf(reminder(RecurrenceType.NONE))
+        assertTrue(CalendarProviderSync.syncReminders(context, rows, 11L).isFailure)
+        assertTrue(provider.inserted.isEmpty())
+        assertEquals(1, CalendarProviderSync.syncReminders(context, rows, 7L).getOrThrow())
+        assertEquals(7L, provider.inserted.single().getAsLong(CalendarContract.Events.CALENDAR_ID))
+    }
 }

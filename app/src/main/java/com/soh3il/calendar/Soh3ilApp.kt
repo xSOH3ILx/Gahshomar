@@ -4,11 +4,9 @@ import android.app.Application
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
 import com.soh3il.calendar.widget.CalendarAppWidgetProvider
-import com.soh3il.core.database.Soh3ilDatabase
 import com.soh3il.core.database.preferences.UserPreferences
 import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.scheduler.AlarmMigration
-import com.soh3il.core.scheduler.IcsHelper
 import com.soh3il.core.scheduler.LiveIconHelper
 import com.soh3il.core.scheduler.NotificationHelper
 import kotlinx.coroutines.CancellationException
@@ -47,11 +45,8 @@ class Soh3ilApp : Application() {
                 android.util.Log.e("AlarmMigration", "Alarm migration failed: ${error.javaClass.simpleName}")
             }
             try {
-                if (UserPreferences.isAutoBackupEnabled(this@Soh3ilApp)) {
-                    val db = Soh3ilDatabase.getInstance(this@Soh3ilApp)
-                    val active = db.reminderDao().getAllActiveRemindersSync().map { it.toDomain() }
-                    IcsHelper.runAutoBackupIfNeeded(this@Soh3ilApp, active)
-                }
+                BackupJob.reconcile(this@Soh3ilApp)
+                BackupJob.backup(this@Soh3ilApp)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

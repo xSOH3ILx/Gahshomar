@@ -45,10 +45,10 @@ internal object CalendarCleanup {
             throw SecurityException("مجوز تقویم صادر نشده است")
     }
 
-    fun preview(context: Context, activeIds: Set<Long>): CalendarCleanupPreview {
+    fun preview(context: Context, activeIds: Set<Long>, destination: Long? = null): CalendarCleanupPreview {
         requirePermission(context)
         val resolver = context.contentResolver
-        val calendarId = CalendarProviderSync.findWritableCalendarId(context)
+        val calendarId = CalendarProviderSync.findWritableCalendarId(context, destination)
             ?: throw IOException("تقویم قابل ویرایش پیدا نشد")
         val name = resolver.query(CalendarContract.Calendars.CONTENT_URI,
             arrayOf(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME),

@@ -1,5 +1,6 @@
 package com.soh3il.feature.calendar.components
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +126,7 @@ fun CalendarSearchBar(
             ReminderCategory.ALL.forEach { category ->
                 val isSelected = selectedCategoryColor.equals(category.colorHex, ignoreCase = true)
                 val catColor = try {
-                    Color(android.graphics.Color.parseColor(category.colorHex))
+                    Color(category.colorHex.toColorInt())
                 } catch (_: Exception) {
                     MaterialTheme.colorScheme.primary
                 }

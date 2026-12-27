@@ -1,5 +1,7 @@
 package com.soh3il.calendar.widget
 
+import androidx.core.graphics.withTranslation
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -53,7 +55,7 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
         ): Bitmap {
             val typeface = ResourcesCompat.getFont(context, com.soh3il.core.designsystem.R.font.vazirmatn_bold)
                 ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            val bitmap = Bitmap.createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val painter = MonthGridPainter(
                 cellWidth = widthPx / 7f,
@@ -66,10 +68,9 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
                 val column = index % 7
                 val translationX = (6 - column) * painter.cellWidth // RTL: first column is right-most
                 val translationY = row * painter.cellHeight
-                val save = canvas.save()
-                canvas.translate(translationX, translationY)
-                painter.drawCell(canvas, cell, textScale)
-                canvas.restoreToCount(save)
+                canvas.withTranslation(translationX, translationY) {
+                    painter.drawCell(this, cell, textScale)
+                }
             }
             return bitmap
         }

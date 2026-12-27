@@ -1,5 +1,6 @@
 package com.soh3il.feature.calendar.components
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,8 +92,8 @@ fun EventCountdownsCard(
     countdownItems: List<EventCountdownItem>,
     selectableReminders: List<Reminder>,
     onReminderClick: (Reminder) -> Unit,
-    onToggleReminderCountdown: ((Reminder) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onToggleReminderCountdown: ((Reminder) -> Unit)? = null,
 ) {
     var showSelectorDialog by remember { mutableStateOf(false) }
 
@@ -180,7 +181,7 @@ private fun EventCountdownRow(
     onClick: () -> Unit,
 ) {
     val indicatorColor = try {
-        Color(android.graphics.Color.parseColor(item.reminder.colorHex))
+        Color(item.reminder.colorHex.toColorInt())
     } catch (_: Exception) {
         MaterialTheme.colorScheme.primary
     }

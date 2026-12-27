@@ -102,4 +102,18 @@ class ReminderImportTest {
         context.deleteDatabase(dbName)
     }
 
+
+    @Test fun countdownRoundTripAndLegacyDuplicates() = runBlocking {
+        val r = reminder().copy(showCountdown = true)
+        assertEquals(1 to 1, import(listOf(r)))
+        assertTrue(db.reminderDao().getAllRemindersSync().single().showCountdown)
+        assertEquals(1 to 0, import(listOf(r)))
+        assertEquals(1 to 0, import(listOf(reminder())))
+    }
+
+    @Test fun birthdayYearsCoverNowruzAndDisplayedYear() {
+        val years = com.soh3il.calendar.integrations.agendaYears(com.soh3il.core.jalali.JalaliDate(1405,12,28),1390)
+        assertTrue(years.containsAll(listOf(1390,1404,1405,1406,1407)))
+    }
+
 }

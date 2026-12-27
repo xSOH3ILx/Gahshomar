@@ -13,6 +13,7 @@ import java.time.ZonedDateTime
 
 object IcsParser {
 
+    private val validStart = Regex("[0-9]{8}(T([01][0-9]|2[0-3])[0-5][0-9]([0-5][0-9])?)?")
     const val MAX_EVENTS = 5_000
     const val MAX_STREAM_BYTES = 10 * 1024 * 1024L // 10MB limit
     const val MAX_LINES = 200_000 // bounds line-count amplification inside the byte limit
@@ -61,6 +62,7 @@ object IcsParser {
         var currentDtStartIsUtc = false
         var currentRrule = ""
         var currentXRecurrence = ""
+        var currentCountdown = false
         var currentEnabled = true
         var currentColor = "#2563EB"
         val currentPreReminders = mutableListOf<PreReminder>()
@@ -80,6 +82,7 @@ object IcsParser {
                 currentDtStartIsUtc = false
                 currentRrule = ""
                 currentXRecurrence = ""
+                currentCountdown = false
                 currentEnabled = true
                 currentColor = "#2563EB"
                 currentPreReminders.clear()
@@ -100,7 +103,7 @@ object IcsParser {
                         rrule = currentRrule,
                         xRecurrence = currentXRecurrence,
                         preReminders = currentPreReminders.toList(),
-                        isEnabled = currentEnabled, colorHex = currentColor, strict = strict,
+                        showCountdown = currentCountdown, isEnabled = currentEnabled, colorHex = currentColor, strict = strict,
                         zoneId = zoneId
                     )
                     if (parsed != null) {
@@ -157,6 +160,8 @@ object IcsParser {
                             currentXRecurrence = trimmed.substringAfter(":")
                         trimmed.startsWith("X-SOH3IL-ENABLED:", ignoreCase = true) ->
                             currentEnabled = trimmed.substringAfter(":").equals("true", ignoreCase = true)
+                        trimmed.startsWith("X-SOH3IL-COUNTDOWN:", true) ->
+                            currentCountdown = trimmed.substringAfter(":").equals("true", true)
                         trimmed.startsWith("X-SOH3IL-COLOR:", ignoreCase = true) -> {
                             val value = trimmed.substringAfter(":")
                             if (value.matches(Regex("#[0-9A-Fa-f]{6}"))) currentColor = value
@@ -181,6 +186,7 @@ object IcsParser {
         dtStartIsUtc: Boolean = false,
         xRecurrence: String = "",
         preReminders: List<PreReminder> = emptyList(),
+        showCountdown: Boolean,
         isEnabled: Boolean = true,
         colorHex: String = "#2563EB",
         strict: Boolean = false,
@@ -188,6 +194,7 @@ object IcsParser {
     ): Reminder? {
         return runCatching {
             val normalizedDtStart = dtStart.removeSuffix("Z").removeSuffix("z")
+            if (strict) require(normalizedDtStart.matches(validStart)) { "تاریخ یا ساعت نامعتبر است" }
             val year = normalizedDtStart.substring(0, 4).toInt()
             val month = normalizedDtStart.substring(4, 6).toInt()
             val day = normalizedDtStart.substring(6, 8).toInt()
@@ -248,6 +255,7 @@ object IcsParser {
                 minute = localDateTime.minute,
                 recurrence = recurrence,
                 preReminders = preReminders,
+                showCountdown = showCountdown,
                 isEnabled = isEnabled,
                 colorHex = colorHex
             )

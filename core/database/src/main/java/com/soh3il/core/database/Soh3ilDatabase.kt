@@ -41,6 +41,7 @@ abstract class Soh3ilDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): Soh3ilDatabase {
             return INSTANCE ?: synchronized(this) {
+                INSTANCE?.let { return it }
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     Soh3ilDatabase::class.java,

@@ -1,5 +1,6 @@
 package com.soh3il.core.scheduler
 
+import androidx.core.net.toUri
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,7 +35,7 @@ object NotificationHelper {
         if (UserPreferences.isNotificationSoundSilent(context)) return null
         val saved = UserPreferences.getNotificationSoundUri(context)
         return if (!saved.isNullOrEmpty()) {
-            Uri.parse(saved)
+            saved.toUri()
         } else {
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         }

@@ -3,7 +3,7 @@ package com.soh3il.calendar.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +54,7 @@ fun WidgetPinDialog(onDismiss: () -> Unit) {
                     try {
                         val callback = Intent(context, WidgetPinReceiver::class.java).apply {
                             action = WidgetPinReceiver.ACTION_PINNED
-                            data = Uri.parse("soh3il-widget://pin/${kind.name}/${System.nanoTime()}")
+                            data = "soh3il-widget://pin/${kind.name}/${System.nanoTime()}".toUri()
                             putExtra("widget_kind", kind.name)
                         }
                         val pending = PendingIntent.getBroadcast(context, kind.ordinal, callback,

@@ -13,6 +13,27 @@ object IcsExporter {
     /**
      * صدور رویدادها در قالب فایل استاندارد جهانی iCalendar (RFC 5545)
      */
+    fun exportParts(reminders: List<Reminder>, zone: ZoneId = CalendarTimeZone.current): Sequence<String> = sequence {
+        suspend fun SequenceScope<String>.emitBatch(batch: List<Reminder>) {
+            val text = exportToIcsString(batch, zone)
+            if (text.count { it == '\n' } <= IcsParser.MAX_LINES &&
+                text.toByteArray().size <= IcsParser.MAX_STREAM_BYTES) {
+                val restored = IcsParser.importFromIcsStream(text.byteInputStream(), strict = true, zoneId = zone)
+                require(restored.size == batch.size)
+                yield(text)
+            } else {
+                require(batch.size > 1) { "حجم یک یادآور بیش از حد مجاز است" }
+                val split = batch.size / 2
+                emitBatch(batch.subList(0, split))
+                emitBatch(batch.subList(split, batch.size))
+            }
+        }
+        if (reminders.isEmpty()) emitBatch(emptyList())
+        for (start in reminders.indices step IcsParser.MAX_EVENTS) {
+            emitBatch(reminders.subList(start, minOf(start + IcsParser.MAX_EVENTS, reminders.size)))
+        }
+    }
+
     fun exportToIcsString(
         reminders: List<Reminder>,
         zoneId: ZoneId = CalendarTimeZone.current
@@ -60,6 +81,7 @@ object IcsExporter {
             sb.append(foldLine("X-SOH3IL-RECURRENCE:${IcsRecurrenceCodec.xRecurrence(rem)}"))
             sb.append("\r\n")
             sb.append("X-SOH3IL-ENABLED:${rem.isEnabled}\r\n")
+            sb.append("X-SOH3IL-COUNTDOWN:${rem.showCountdown}\r\n")
             sb.append("X-SOH3IL-COLOR:${rem.colorHex}\r\n")
 
             rem.preReminders.forEach { pre ->

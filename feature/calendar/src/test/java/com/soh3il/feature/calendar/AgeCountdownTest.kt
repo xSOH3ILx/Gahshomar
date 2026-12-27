@@ -148,4 +148,19 @@ class AgeCountdownTest {
         assertEquals(JalaliDate(1404, 1, 14), result[0].targetDate)
         assertEquals(JalaliDate(1404, 4, 1), result[1].targetDate)
     }
+
+    @Test fun birthInputPreservesDayAndRejectsFutureAndNonLeapDates() {
+        val today = JalaliDate(1405, 1, 1)
+        assertEquals(JalaliDate(1375, 7, 15), birthDate(listOf("۱۳۷۵","٧","۱۵"), today))
+        assertEquals(JalaliDate(1403, 12, 30), birthDate(listOf("1403","12","30"), today))
+        assertNull(birthDate(listOf("1404","12","30"), today))
+        assertNull(birthDate(listOf("1405","1","2"), today))
+    }
+
+
+    @Test fun ageAfterShortEsfandUsesClampedAnniversary() {
+        val state = computeAgeCountdown(JalaliDate(1405, 1, 1), JalaliDate(1404, 6, 31).toJdn(), emptyList())
+        assertEquals(6, state.ageMonths)
+        assertEquals(1, state.ageDays)
+    }
 }

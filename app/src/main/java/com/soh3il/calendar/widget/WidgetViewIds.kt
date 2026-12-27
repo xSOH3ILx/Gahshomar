@@ -11,9 +11,6 @@ internal object WidgetViewIds {
     val weekdays = intArrayOf(
         R.id.month_weekday_0, R.id.month_weekday_1, R.id.month_weekday_2, R.id.month_weekday_3, R.id.month_weekday_4, R.id.month_weekday_5, R.id.month_weekday_6
     )
-    val monthRows = intArrayOf(
-        R.id.month_row_0, R.id.month_row_1, R.id.month_row_2, R.id.month_row_3, R.id.month_row_4, R.id.month_row_5
-    )
     val monthCells = intArrayOf(
         R.id.month_cell_0, R.id.month_cell_1, R.id.month_cell_2, R.id.month_cell_3, R.id.month_cell_4, R.id.month_cell_5, R.id.month_cell_6,
         R.id.month_cell_7, R.id.month_cell_8, R.id.month_cell_9, R.id.month_cell_10, R.id.month_cell_11, R.id.month_cell_12, R.id.month_cell_13,

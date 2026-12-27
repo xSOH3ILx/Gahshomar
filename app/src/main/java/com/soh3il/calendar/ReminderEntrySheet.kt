@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ReminderEntrySheet(
     selectedDate: JalaliDate,
+    slotHour: Int?,
     existingReminder: Reminder?,
     context: Context,
     db: Soh3ilDatabase,
@@ -81,6 +82,7 @@ internal fun ReminderEntrySheet(
 
     AddReminderSheet(
         initialDate = initialDate,
+        initialHour = slotHour,
         existingReminder = existingReminder,
         onDismiss = onDismiss,
         onSaveReminder = { saveReminder(it) },

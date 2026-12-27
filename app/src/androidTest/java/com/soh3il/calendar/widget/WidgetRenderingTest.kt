@@ -33,7 +33,7 @@ class WidgetRenderingTest {
         for (index in 0..41) {
             val id = context.resources.getIdentifier("month_cell_$index", "id", context.packageName)
             val cell = root.findViewById<View>(id)
-            if ((cell.parent as View).visibility == View.GONE) {
+            if (cell.visibility == View.GONE || (cell.parent as View).visibility == View.GONE) {
                 assertTrue("Hidden row contains a real day", (cell as android.widget.TextView).text.isEmpty())
                 continue
             }

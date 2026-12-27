@@ -4,7 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.util.SizeF
 import android.view.View
@@ -33,7 +33,9 @@ internal object WidgetAgendaRenderer {
                         add(
                             WidgetAgendaRow(
                                 date = "اطلاعات ناقص",
-                                text = "تعطیلات قمری سال ${year.toString().toPersianDigits()} ثبت نشده است",
+                                text = if (com.soh3il.core.jalali.IranianHolidays.hasLunarData(year))
+                                    "تعطیلات قمری سال ${year.toString().toPersianDigits()} برآوردی است"
+                                else "تعطیلات قمری سال ${year.toString().toPersianDigits()} ثبت نشده است",
                                 destination = WidgetDestination(data.today),
                                 isHoliday = true,
                             ),
@@ -96,7 +98,7 @@ internal object WidgetAgendaRenderer {
             if (value.countdownLabel != null) {
                 setViewVisibility(R.id.agenda_countdown_container, View.VISIBLE)
                 WidgetSurface.tint(this, R.id.agenda_countdown_bg, colors.accentContainer)
-                WidgetSurface.text(this, R.id.agenda_countdown_text, value.countdownLabel, colors.onAccentContainer, 10.5f, options)
+                WidgetSurface.text(this, R.id.agenda_countdown_text, value.countdownLabel, colors.onAccentContainer, 11f, options)
             } else {
                 setViewVisibility(R.id.agenda_countdown_container, View.GONE)
             }
@@ -126,7 +128,7 @@ internal object WidgetAgendaRenderer {
             // Collection fill-in intents require a mutable template. Its component stays explicit.
             val template = Intent(context, MainActivity::class.java).apply {
                 action = WidgetNavigation.ACTION_OPEN
-                this.data = Uri.parse("soh3il-widget://$id/agenda")
+                this.data = "soh3il-widget://$id/agenda".toUri()
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             setPendingIntentTemplate(R.id.agenda_list, PendingIntent.getActivity(context, id, template,
@@ -138,7 +140,7 @@ internal object WidgetAgendaRenderer {
             } else {
                 val service = Intent(context, WidgetAgendaService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    this.data = Uri.parse("soh3il-widget://$id/agenda-service")
+                    this.data = "soh3il-widget://$id/agenda-service".toUri()
                 }
                 @Suppress("DEPRECATION")
                 setRemoteAdapter(R.id.agenda_list, service)

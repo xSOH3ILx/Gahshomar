@@ -1,5 +1,6 @@
 package com.soh3il.feature.calendar.components
 
+import androidx.core.graphics.toColorInt
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -58,8 +59,8 @@ fun SelectedDayDetails(
     occasions: List<Occasion>,
     reminders: List<Reminder>,
     onReminderClick: (Reminder) -> Unit,
+    modifier: Modifier = Modifier,
     onAddReminderClick: ((JalaliDate) -> Unit)? = null,
-    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val conv = remember(selectedDate) {
@@ -131,7 +132,9 @@ fun SelectedDayDetails(
         if (lunarDataMissing) {
             item {
                 Text(
-                    text = "تعطیلات قمری سال ${selectedDate.year.toPersianDigits()} هنوز در برنامه ثبت نشده است. قرمز نبودن یک روز به معنی عادی بودن آن نیست.",
+                    text = if (IranianHolidays.hasLunarData(selectedDate.year))
+                        "تعطیلات قمری سال ${selectedDate.year.toPersianDigits()} برآوردی است"
+                    else "تعطیلات قمری سال ${selectedDate.year.toPersianDigits()} هنوز در برنامه ثبت نشده است. قرمز نبودن یک روز به معنی عادی بودن آن نیست.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -209,7 +212,7 @@ fun SelectedDayDetails(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val indicatorColor = try {
-                            androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(rem.colorHex))
+                            androidx.compose.ui.graphics.Color(rem.colorHex.toColorInt())
                         } catch (_: Exception) {
                             FarsiPrimary
                         }

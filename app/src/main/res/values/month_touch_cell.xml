@@ -1,0 +1,11 @@
+<resources>
+    <style name="MonthTouchCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_columnWeight">1</item>
+        <item name="android:layout_rowWeight">1</item>
+        <item name="android:layout_gravity">fill</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:textSize">0sp</item>
+    </style>
+</resources>

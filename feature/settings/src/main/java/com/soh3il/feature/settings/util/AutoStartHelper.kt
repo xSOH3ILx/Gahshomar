@@ -3,7 +3,7 @@ package com.soh3il.feature.settings.util
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.provider.Settings
 
@@ -152,7 +152,7 @@ object AutoStartHelper {
         // Standard App Details fallback
         intents.add(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${context.packageName}")
+                data = "package:${context.packageName}".toUri()
             }
         )
 

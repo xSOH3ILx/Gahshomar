@@ -24,6 +24,16 @@ class HostStateRestorationTest {
         compose.onNodeWithText(title).assertExists()
     }
 
+    @Test fun dailyEventSurvivesActivityRecreation() {
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithContentDescription("روز بعد").performClick()
+        compose.onNodeWithContentDescription("افزودن رویداد ساعت ۱۰:۰۰").performClick()
+        compose.onNodeWithText("عنوان یادآور").performTextInput("قرار فردا")
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("عنوان یادآور").assertTextContains("قرار فردا")
+        compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
+    }
+
     @Test fun openReminderAndDraftSurviveActivityRecreation() {
         compose.onNodeWithContentDescription("افزودن یادآور").performClick()
         compose.onNodeWithText("عنوان یادآور").performTextInput("آزمون بازسازی صفحه")

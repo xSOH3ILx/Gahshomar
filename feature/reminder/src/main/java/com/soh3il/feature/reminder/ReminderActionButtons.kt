@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ReminderSaveButton(
     isEditing: Boolean,
+    eventOnly: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -40,7 +41,7 @@ internal fun ReminderSaveButton(
         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = if (isEditing) "ذخیره تغییرات" else "ثبت و زمان‌بندی یادآور",
+            text = if (isEditing) "ذخیره تغییرات" else if (eventOnly) "ثبت رویداد بدون اعلان" else "ثبت و زمان‌بندی یادآور",
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp
         )

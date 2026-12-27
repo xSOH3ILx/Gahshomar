@@ -11,6 +11,8 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.soh3il.core.jalali.JalaliDate
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertTextContains
@@ -127,5 +129,36 @@ class EntryNavigationTest {
         }
         compose.onNodeWithText("ویرایش یادآور").assertIsDisplayed()
         compose.onNodeWithText("notification navigation fixture").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun dailySlotSavesTomorrowAndOpensForEditing() {
+        val tomorrow = JalaliDate.now().plusDays(1)
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithContentDescription("روز بعد").performClick()
+        compose.onNodeWithContentDescription("افزودن رویداد ساعت ۱۰:۰۰").performClick()
+        compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
+        compose.onNodeWithText("عنوان یادآور").performTextInput("جلسهٔ فردا")
+        controller.recreate()
+        compose.onNodeWithText("عنوان یادآور").assertTextContains("جلسهٔ فردا")
+        compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
+        compose.onNodeWithText("ثبت و زمان‌بندی یادآور").performScrollTo().performClick()
+        val dao = Soh3ilDatabase.getInstance(activity).reminderDao()
+        compose.waitUntil(5_000) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            runBlocking { dao.getAllRemindersSync().any { it.title == "جلسهٔ فردا" } }
+        }
+        val row = runBlocking { dao.getAllRemindersSync().single { it.title == "جلسهٔ فردا" } }
+        org.junit.Assert.assertEquals(tomorrow, JalaliDate(row.jalaliYear, row.jalaliMonth, row.jalaliDay))
+        org.junit.Assert.assertEquals(10, row.hour)
+        org.junit.Assert.assertEquals(0, row.minute)
+        org.junit.Assert.assertTrue(row.isEnabled)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("عنوان یادآور").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithText("جلسهٔ فردا").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("جلسهٔ فردا").performClick()
+        compose.onNodeWithText("ویرایش یادآور").assertExists()
+        compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
     }
 }

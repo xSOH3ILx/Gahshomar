@@ -52,7 +52,7 @@ android {
     defaultConfig {
         applicationId = "com.soh3il.calendar"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = computedVersionCode
         versionName = computedVersionName
 
@@ -188,6 +188,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.compose.bom))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

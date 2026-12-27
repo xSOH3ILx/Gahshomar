@@ -24,7 +24,7 @@ fun WeekdaysRow() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
             .semantics { heading() },
         horizontalArrangement = Arrangement.SpaceAround
     ) {

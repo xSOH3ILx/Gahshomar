@@ -1,6 +1,8 @@
 package com.soh3il.feature.calendar.components
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,12 @@ fun MonthGridView(
     occasions: List<Occasion>,
     onDateSelected: (JalaliDate) -> Unit
 ) {
+    val counts = androidx.compose.runtime.remember(year, month, reminders) {
+        IntArray(JalaliDate.daysInMonth(year, month)) { index ->
+            val day = JalaliDate(year, month, index + 1)
+            reminders.count { it.visibleOn(day) }
+        }
+    }
     val firstDayOfMonth = JalaliDate(year, month, 1)
     val startingDayOfWeek = firstDayOfMonth.dayOfWeek // 1=Shanbeh to 7=Jomeh
     val daysInMonth = JalaliDate.getDaysInMonth(year, month)
@@ -47,56 +55,63 @@ fun MonthGridView(
         val needsHorizontalScroll = maxWidth < minimumGridWidth
         val gridWidth = if (needsHorizontalScroll) minimumGridWidth else maxWidth
         val cellWidth = gridWidth / 7
+        val minimumHeight = maxOf(48.dp, 24.dp * LocalDensity.current.fontScale + 16.dp)
         val gridBudget = maxHeight * 0.62f
         val cellHeight = if (rowCount > 0) {
-            minOf(cellWidth, gridBudget / rowCount).coerceAtLeast(18.dp)
+            minOf(cellWidth, gridBudget / rowCount).coerceAtLeast(minimumHeight)
         } else {
             cellWidth
         }
 
         val gridScrollState = rememberScrollState()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
+        Column(
+            modifier = Modifier.fillMaxWidth()
                 .then(if (needsHorizontalScroll) Modifier.horizontalScroll(gridScrollState) else Modifier)
+                .width(gridWidth)
         ) {
-        Column(modifier = Modifier.width(gridWidth)) {
-            for (row in 0 until rowCount) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (column in 0 until 7) {
-                        val index = row * 7 + column
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (index in emptySlots until totalCells) {
-                                val dayNumber = (index - emptySlots) + 1
-                                val cellDate = JalaliDate(year, month, dayNumber)
-                                val dateStr = cellDate.format("YYYY-MM-DD")
-                                val isFriday = cellDate.dayOfWeek == 7
-                                val isOfficialHoliday = occasions.any { it.jalaliDate == dateStr && it.isHoliday }
-                                val eventsCount = reminders.count { it.visibleOn(cellDate) }
-                                DayCell(
-                                    dayNumber = dayNumber,
-                                    isSelected = cellDate == selectedDate,
-                                    isToday = cellDate == today,
-                                    isHoliday = isFriday || isOfficialHoliday,
-                                    isFriday = isFriday,
-                                    hasReminder = eventsCount > 0,
-                                    monthName = cellDate.monthNameFa,
-                                    eventsCount = eventsCount,
-                                    cellHeight = cellHeight,
-                                    onClick = { onDateSelected(cellDate) }
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(cellHeight)
-                                )
+            WeekdaysRow()
+            Column(
+                Modifier.fillMaxWidth()
+                    .height(minOf(gridBudget, cellHeight * rowCount))
+                    .verticalScroll(rememberScrollState())
+            ) {
+                for (row in 0 until rowCount) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (column in 0 until 7) {
+                            val index = row * 7 + column
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (index in emptySlots until totalCells) {
+                                    val dayNumber = (index - emptySlots) + 1
+                                    val cellDate = JalaliDate(year, month, dayNumber)
+                                    val dateStr = cellDate.format("YYYY-MM-DD")
+                                    val isFriday = cellDate.dayOfWeek == 7
+                                    val isOfficialHoliday = occasions.any { it.jalaliDate == dateStr && it.isHoliday }
+                                    val eventsCount = counts[dayNumber - 1]
+                                    DayCell(
+                                        dayNumber = dayNumber,
+                                        isSelected = cellDate == selectedDate,
+                                        isToday = cellDate == today,
+                                        isHoliday = isFriday || isOfficialHoliday,
+                                        isFriday = isFriday,
+                                        isOfficialHoliday = isOfficialHoliday,
+                                        hasReminder = eventsCount > 0,
+                                        monthName = cellDate.monthNameFa,
+                                        eventsCount = eventsCount,
+                                        cellHeight = cellHeight,
+                                        onClick = { onDateSelected(cellDate) }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(cellHeight)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
     }
 }

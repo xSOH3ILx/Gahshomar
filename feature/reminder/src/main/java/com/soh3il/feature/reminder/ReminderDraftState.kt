@@ -16,15 +16,31 @@ private val PRESET_PRE_REMINDER_MINUTES = listOf(5, 10, 15, 30, 60, 1440, 2880)
 internal class ReminderDraftState(
     initialDate: JalaliDate,
     existingReminder: Reminder?,
-    defaultPreReminderMinutes: Int? = null
+    defaultPreReminderMinutes: Int? = null,
+    initialHour: Int? = null
 ) {
     private val initialPreMinutes = existingReminder?.preReminders?.firstOrNull()?.toMinutes()?.toInt()
     var selectedDate by mutableStateOf(existingReminder?.let { JalaliDate(it.jalaliYear, it.jalaliMonth, it.jalaliDay) } ?: initialDate)
     var title by mutableStateOf(existingReminder?.title ?: "")
     var description by mutableStateOf(existingReminder?.description ?: "")
-    var reminderEnabled by mutableStateOf(existingReminder?.isEnabled ?: true)
+    var reminderEnabled by mutableStateOf(
+        existingReminder?.isEnabled ?: (initialHour == null || initialDate.toEpochMillis(initialHour) > System.currentTimeMillis())
+    )
+    private var followSlotTime = existingReminder == null && initialHour != null
+
+    fun chooseNotification(enabled: Boolean) {
+        followSlotTime = false
+        reminderEnabled = enabled
+    }
+
+    fun chooseTime(hour: Int, minute: Int, now: Long = System.currentTimeMillis()) {
+        selectedHour = hour
+        selectedMinute = minute
+        if (followSlotTime) reminderEnabled = selectedDate.toEpochMillis(hour, minute) > now
+    }
+
     var showCountdown by mutableStateOf(existingReminder?.showCountdown ?: false)
-    var selectedHour by mutableIntStateOf(existingReminder?.hour ?: 9)
+    var selectedHour by mutableIntStateOf(existingReminder?.hour ?: initialHour ?: 9)
     var selectedMinute by mutableIntStateOf(existingReminder?.minute ?: 0)
     var selectedColorHex by mutableStateOf(existingReminder?.colorHex ?: "#2563EB")
     var showTimePickerDialog by mutableStateOf(false)
@@ -77,6 +93,7 @@ internal class ReminderDraftState(
                     "title" to it.title,
                     "description" to it.description,
                     "reminderEnabled" to it.reminderEnabled,
+                    "followSlotTime" to it.followSlotTime,
                     "showCountdown" to it.showCountdown,
                     "selectedHour" to it.selectedHour,
                     "selectedMinute" to it.selectedMinute,
@@ -104,6 +121,7 @@ internal class ReminderDraftState(
                     title = values["title"] as? String ?: ""
                     description = values["description"] as? String ?: ""
                     reminderEnabled = values["reminderEnabled"] as? Boolean ?: true
+                    followSlotTime = values["followSlotTime"] as? Boolean ?: false
                     showCountdown = values["showCountdown"] as? Boolean ?: false
                     selectedHour = values["selectedHour"] as? Int ?: 9
                     selectedMinute = values["selectedMinute"] as? Int ?: 0

@@ -104,7 +104,9 @@ object IranianHolidays {
     /**
      * بررسی پشتیبانی داده‌های رسمی تعطیلات قمری برای سال جلالی مورد نظر
      */
-    fun hasOfficialLunarHolidays(year: Int): Boolean = year in LUNAR_HOLIDAYS_MAP
+    fun hasOfficialLunarHolidays(year: Int): Boolean = year in 1403..1406 && year in LUNAR_HOLIDAYS_MAP
+
+    fun hasLunarData(year: Int) = year in LUNAR_HOLIDAYS_MAP
 
     /**
      * استخراج تمامی مناسبت‌ها و تعطیلات برای یک ماه خاص جلالی

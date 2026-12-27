@@ -9,7 +9,9 @@ class LunarHolidaysAssetTest {
 
     @Test
     fun jsonAssetParsesAndCovers1403To1407() {
-        val years = listOf(1403, 1404, 1405, 1406, 1407).filter { IranianHolidays.hasOfficialLunarHolidays(it) }
+        val years = listOf(1403, 1404, 1405, 1406, 1407).filter { IranianHolidays.hasLunarData(it) }
+        assertTrue(!IranianHolidays.hasOfficialLunarHolidays(1407))
+        assertTrue(IranianHolidays.hasOfficialLunarHolidays(1406))
         assertEquals(listOf(1403, 1404, 1405, 1406, 1407), years)
     }
 

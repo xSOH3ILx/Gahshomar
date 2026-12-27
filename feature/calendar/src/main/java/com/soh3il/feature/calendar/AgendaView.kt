@@ -1,5 +1,9 @@
 package com.soh3il.feature.calendar
 
+import androidx.core.graphics.toColorInt
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.*
+import com.soh3il.feature.calendar.components.EventCountdownItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,12 +66,12 @@ data class AgendaDayItem(
 fun AgendaView(
     today: JalaliDate,
     reminders: List<Reminder>,
-    additionalOccasions: List<Occasion> = emptyList(),
     onReminderClick: (Reminder) -> Unit,
+    modifier: Modifier = Modifier,
+    additionalOccasions: List<Occasion> = emptyList(),
     onToggleReminderCountdown: ((Reminder) -> Unit)? = null,
     birthJdn: Long? = null,
     onSetBirthDate: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryColor by remember { mutableStateOf<String?>(null) }
@@ -76,25 +80,25 @@ fun AgendaView(
         searchQuery.trim().toEnglishDigits().lowercase()
     }
 
-    // Generate agenda items for the next 45 days with real-time query and category filtering
-    val agendaItems = remember(today, reminders, additionalOccasions, normalizedQuery, selectedCategoryColor) {
-        buildAgendaItems(today, reminders, additionalOccasions, normalizedQuery, selectedCategoryColor)
-    }
-
-    val selectableReminders = remember(reminders) {
-        reminders.filter { it.isEnabled }
-    }
-
-    val countdownItems = remember(today, reminders, normalizedQuery, selectedCategoryColor) {
-        computeEventCountdowns(today, reminders).filter { item ->
-            val matchesCategory = selectedCategoryColor == null ||
-                item.reminder.colorHex.equals(selectedCategoryColor, ignoreCase = true)
-            val matchesQuery = normalizedQuery.isEmpty() ||
-                item.reminder.title.toEnglishDigits().lowercase().contains(normalizedQuery) ||
-                item.reminder.description.toEnglishDigits().lowercase().contains(normalizedQuery)
-            matchesCategory && matchesQuery
+    val selectableReminders = remember(reminders) { reminders.filter { it.isEnabled } }
+    val category = selectedCategoryColor
+    val result by produceState<Pair<List<AgendaDayItem>, List<EventCountdownItem>>?>(
+        null, today, reminders, additionalOccasions, normalizedQuery, category
+    ) {
+        value = null
+        if (normalizedQuery.isNotEmpty()) delay(200)
+        value = withContext(Dispatchers.Default) {
+            val rows = buildAgendaItems(today, reminders, additionalOccasions, normalizedQuery, category) { ensureActive() }
+            val countdowns = computeEventCountdowns(today, reminders.filter {
+                (category == null || it.colorHex.equals(category, true)) &&
+                    (normalizedQuery.isEmpty() || it.title.toEnglishDigits().lowercase().contains(normalizedQuery) ||
+                        it.description.toEnglishDigits().lowercase().contains(normalizedQuery))
+            })
+            rows to countdowns
         }
     }
+    val agendaItems = result?.first.orEmpty()
+    val countdownItems = result?.second.orEmpty()
 
     Column(modifier = modifier.fillMaxSize()) {
         CalendarSearchBar(
@@ -107,14 +111,18 @@ fun AgendaView(
             .firstOrNull { !IranianHolidays.hasOfficialLunarHolidays(it) }
         if (missingLunarYear != null && normalizedQuery.isEmpty()) {
             Text(
-                text = "تعطیلات قمری سال ${missingLunarYear.toPersianDigits()} ثبت نشده است.",
+                text = if (IranianHolidays.hasLunarData(missingLunarYear))
+                    "تعطیلات قمری سال ${missingLunarYear.toPersianDigits()} برآوردی است"
+                else "تعطیلات قمری سال ${missingLunarYear.toPersianDigits()} ثبت نشده است.",
                 color = MaterialTheme.colorScheme.error,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
 
-        if (agendaItems.isEmpty() && countdownItems.isEmpty()) {
+        if (result == null) {
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (agendaItems.isEmpty() && countdownItems.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -169,7 +177,7 @@ fun AgendaView(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
-                items(agendaItems) { item ->
+                items(agendaItems, key = { it.date.toJdn() }) { item ->
                     AgendaDaySection(
                         item = item,
                         onReminderClick = onReminderClick,
@@ -267,7 +275,7 @@ fun AgendaDaySection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val reminderColor = try {
-                            Color(android.graphics.Color.parseColor(rem.colorHex))
+                            Color(rem.colorHex.toColorInt())
                         } catch (_: Exception) {
                             MaterialTheme.colorScheme.primary
                         }

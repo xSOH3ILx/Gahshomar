@@ -3,7 +3,7 @@ package com.soh3il.calendar.widget
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import com.soh3il.calendar.MainActivity
 import com.soh3il.core.jalali.JalaliDate
 
@@ -18,7 +18,7 @@ object WidgetNavigation {
     fun intent(context: Context, widgetId: Int, destination: WidgetDestination): Intent =
         Intent(context, MainActivity::class.java).apply {
             action = ACTION_OPEN
-            data = Uri.parse("soh3il-widget://$widgetId/${destination.date.toJdn()}/${destination.add}/${destination.reminderId ?: 0}")
+            data = "soh3il-widget://$widgetId/${destination.date.toJdn()}/${destination.add}/${destination.reminderId ?: 0}".toUri()
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtras(fillIn(destination))
         }

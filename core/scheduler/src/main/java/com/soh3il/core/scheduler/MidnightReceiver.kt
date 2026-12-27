@@ -1,5 +1,6 @@
 package com.soh3il.core.scheduler
 
+import com.soh3il.core.jalali.CalendarTimeZone
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -94,6 +95,9 @@ class MidnightReceiver : BroadcastReceiver() {
                 Soh3ilDatabase.getInstance(context).reminderDao().getAllActiveRemindersSync().map { it.toDomain() }
             }
         ) {
+            if (action == Intent.ACTION_TIMEZONE_CHANGED) {
+                CalendarTimeZone.current = CalendarTimeZone.resolvePreference(UserPreferences.getCalendarZone(context))
+            }
             val persistentEnabled = UserPreferences.isPersistentNotificationEnabled(context)
 
             if (action == ACTION_NOTIFICATION_SWEEP) {

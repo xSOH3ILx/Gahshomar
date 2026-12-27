@@ -46,6 +46,7 @@ fun ToolsSection(
     importIcsLauncher: ActivityResultLauncher<String>,
     onSyncCalendarClick: (() -> Unit)? = null,
     onWidgetsClick: (() -> Unit)? = null,
+    backupControls: @Composable () -> Unit = {},
     onAutoBackupToggled: ((Boolean) -> Unit)? = null,
     onCalendarZoneChanged: (() -> Unit)? = null
 ) {
@@ -109,7 +110,7 @@ fun ToolsSection(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "تکرار خورشیدی در فایل خروجی گاه‌شمار خورشیدی حفظ می‌شود؛ سایر تقویم‌ها فقط نوبت اول آن را می‌بینند. بعضی قوانین ICS خارجی پشتیبانی نمی‌شوند.",
+                text = "گاه‌شمار تکرار خورشیدی را حفظ می‌کند. سایر تقویم‌ها فقط نوبت اول را می‌بینند. برای انتقال فهرست‌های بزرگ همهٔ فایل‌های خروجی را به‌ترتیب وارد کنید.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
@@ -147,7 +148,7 @@ fun ToolsSection(
             var autoBackup by remember { mutableStateOf(UserPreferences.isAutoBackupEnabled(context)) }
             FarsiSwitchRow(
                 title = "پشتیبان‌گیری خودکار روزانه",
-                subtitle = "هر ۲۴ ساعت یک فایل ICS در پوشه اختصاصی اپ (Android/data) ذخیره می‌شود؛ ۷ نسخه آخر نگه داشته می‌شود.",
+                subtitle = "همهٔ یادآورها تقریباً روزی یک بار در حافظهٔ برنامه ذخیره می‌شوند. ۷ نسخهٔ آخر نگه داشته می‌شود. برای حفظ اطلاعات پیش از حذف برنامه، خروجی بگیرید.",
                 checked = autoBackup,
                 onCheckedChange = { enabled ->
                     autoBackup = enabled
@@ -156,6 +157,8 @@ fun ToolsSection(
             )
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            backupControls()
 
             // Calendar time zone: device (local) or the official Tehran clock.
             var zoneMode by remember { mutableStateOf(UserPreferences.getCalendarZone(context)) }

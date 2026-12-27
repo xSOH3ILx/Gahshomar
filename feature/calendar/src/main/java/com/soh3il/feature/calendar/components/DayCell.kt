@@ -40,17 +40,18 @@ fun DayCell(
     isToday: Boolean,
     isHoliday: Boolean,
     isFriday: Boolean = false,
+    isOfficialHoliday: Boolean = isHoliday,
     hasReminder: Boolean,
     monthName: String = "",
     eventsCount: Int = 0,
     cellHeight: androidx.compose.ui.unit.Dp? = null,
     onClick: () -> Unit
 ) {
-    val isOfficialHoliday = isHoliday && !isFriday
     val cellBackground = when {
         // Selected holidays stay red, never blue, per the product color contract.
         isSelected && isHoliday -> FarsiHolidayRed
-        isSelected -> MaterialTheme.colorScheme.primary
+        isSelected && isToday -> MaterialTheme.colorScheme.primary
+        isSelected -> MaterialTheme.colorScheme.secondaryContainer
         isToday -> MaterialTheme.colorScheme.surfaceContainerHigh
         isHoliday -> MaterialTheme.colorScheme.errorContainer
         else -> Color.Transparent
@@ -81,6 +82,12 @@ fun DayCell(
     }
     Box(
         modifier = cellSizeModifier
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = accessibilityDesc
+                role = Role.Button
+                selected = isSelected
+            }
             .padding(3.dp)
             .clip(shape)
             .background(cellBackground)
@@ -88,13 +95,7 @@ fun DayCell(
                 width = if (isToday && !isSelected) 1.5.dp else 0.dp,
                 color = if (isHoliday) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 shape = shape
-            )
-            .semantics(mergeDescendants = true) {
-                contentDescription = accessibilityDesc
-                role = Role.Button
-                selected = isSelected
-            }
-            .clickable(onClick = onClick),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -109,7 +110,9 @@ fun DayCell(
                 color = when {
                     // [LOCKED RULE] Selected holidays keep the red fill with white text.
                     isSelected && isHoliday -> Color.White
-                    isSelected -> MaterialTheme.colorScheme.onPrimary
+                    isSelected && isToday -> MaterialTheme.colorScheme.onPrimary
+                    isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                    isToday && !isHoliday -> MaterialTheme.colorScheme.primary
                     isHoliday -> MaterialTheme.colorScheme.onErrorContainer
                     else -> MaterialTheme.colorScheme.onBackground
                 }
@@ -121,7 +124,9 @@ fun DayCell(
                         .size(6.dp)
                         .clip(CircleShape)
                         .background(
-                            if (isSelected) Color.White
+                            if (isSelected && isHoliday) Color.White
+                            else if (isSelected && isToday) MaterialTheme.colorScheme.onPrimary
+                            else if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
                             else if (isHoliday) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.primary
                         )

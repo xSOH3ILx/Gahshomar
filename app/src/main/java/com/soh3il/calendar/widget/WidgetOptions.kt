@@ -1,5 +1,6 @@
 package com.soh3il.calendar.widget
 
+import android.content.SharedPreferences
 import android.content.Context
 import com.soh3il.core.jalali.JalaliDate
 import org.json.JSONObject
@@ -51,9 +52,18 @@ object WidgetOptionsStore {
         )
     }
 
+    // KTX edit(commit = true) discards the result. Callers need to know about disk errors.
+    private inline fun SharedPreferences.Editor.commitChecked(
+        failure: String,
+        change: SharedPreferences.Editor.() -> Unit
+    ) {
+        change()
+        check(commit()) { failure }
+    }
+
     fun save(context: Context, id: Int, options: WidgetOptions) {
         require(id > 0) { "Invalid widget ID" }
-        check(prefs(context).edit().putString(key(id), encode(options)).commit()) { "Widget settings could not be saved" }
+        prefs(context).edit().commitChecked("Widget settings could not be saved") { putString(key(id), encode(options)) }
     }
 
     fun encode(options: WidgetOptions): String = JSONObject().apply {
@@ -65,9 +75,9 @@ object WidgetOptionsStore {
         }.toString()
 
     fun delete(context: Context, ids: IntArray) {
-        val edit = prefs(context).edit()
-        ids.forEach { edit.remove(key(it)) }
-        check(edit.commit()) { "Widget settings could not be deleted" }
+        prefs(context).edit().commitChecked("Widget settings could not be deleted") {
+            ids.forEach { remove(key(it)) }
+        }
     }
 
     fun restore(context: Context, oldIds: IntArray, newIds: IntArray) {
@@ -75,11 +85,11 @@ object WidgetOptionsStore {
             oldIds.distinct().size == oldIds.size && newIds.distinct().size == newIds.size) { "Invalid widget restore mapping" }
         val preferences = prefs(context)
         val entries = oldIds.map { preferences.getString(key(it), null) }
-        val edit = preferences.edit()
-        oldIds.forEach { edit.remove(key(it)) }
-        newIds.forEachIndexed { index, id ->
-            if (entries[index] == null) edit.remove(key(id)) else edit.putString(key(id), entries[index])
+        preferences.edit().commitChecked("Widget settings could not be restored") {
+            oldIds.forEach { remove(key(it)) }
+            newIds.forEachIndexed { index, id ->
+                if (entries[index] == null) remove(key(id)) else putString(key(id), entries[index])
+            }
         }
-        check(edit.commit()) { "Widget settings could not be restored" }
     }
 }

@@ -1,5 +1,6 @@
 package com.soh3il.feature.reminder.components
 
+import androidx.core.graphics.toColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,7 +74,7 @@ fun ReminderCategorySection(
                 ReminderCategory.ALL.forEach { category ->
                     val isSelected = category.colorHex.equals(selectedColorHex, ignoreCase = true)
                     val catColor = try {
-                        Color(android.graphics.Color.parseColor(category.colorHex))
+                        Color(category.colorHex.toColorInt())
                     } catch (_: Exception) {
                         MaterialTheme.colorScheme.primary
                     }

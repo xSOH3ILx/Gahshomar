@@ -96,16 +96,9 @@ object MidnightScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val triggerAtMillis = System.currentTimeMillis() + delayMillis.coerceAtLeast(1_000L)
-        try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            }
-        } catch (_: SecurityException) {
-            android.util.Log.w("MidnightScheduler", "exact alarm permission revoked; notification sweep uses inexact alarm")
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-        }
+        // A recovery check can be batched until the device wakes. User alarms
+        // and the midnight rollover keep their separate exact scheduling.
+        alarmManager.setWindow(AlarmManager.RTC, triggerAtMillis, 10 * 60_000L, pendingIntent)
     }
 
     fun cancelNotificationSweep(context: Context) {

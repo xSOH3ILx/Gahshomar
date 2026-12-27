@@ -85,7 +85,7 @@
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="3dp"
                 android:textColor="@color/widget_on_primary_container"
-                android:textSize="10sp" />
+                android:textSize="11sp" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

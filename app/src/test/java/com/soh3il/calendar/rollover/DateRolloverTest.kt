@@ -292,4 +292,28 @@ class DateRolloverTest {
         }
     }
 
+
+    @Test fun deviceZoneIsReloadedBeforeSchedulingMidnight() = runBlocking {
+        val old = TimeZone.getDefault()
+        val previous = CalendarTimeZone.current
+        val context = RuntimeEnvironment.getApplication()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+            CalendarTimeZone.current = CalendarTimeZone.TEHRAN
+            SystemClock.setCurrentTimeMillis(Instant.parse("2026-11-15T19:00:00Z").toEpochMilli())
+            for ((mode, expected) in listOf("DEVICE" to "2026-11-16T00:00:05Z", "TEHRAN" to "2026-11-15T20:30:05Z")) {
+                UserPreferences.setCalendarZone(context, mode)
+                MidnightReceiver.refreshNow(context, Intent.ACTION_TIMEZONE_CHANGED) { emptyList() }
+                val alarm = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).scheduledAlarms.single {
+                    shadowOf(it.operation).savedIntent.action == MidnightReceiver.ACTION_MIDNIGHT_TICK
+                }
+                assertEquals(Instant.parse(expected).toEpochMilli(), alarm.triggerAtTime)
+            }
+        } finally {
+            TimeZone.setDefault(old)
+            CalendarTimeZone.current = previous
+            UserPreferences.setCalendarZone(context, "DEVICE")
+        }
+    }
+
 }
