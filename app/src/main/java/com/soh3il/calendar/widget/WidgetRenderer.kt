@@ -22,14 +22,14 @@ object WidgetRenderer {
         WidgetKind.COMPACT -> WidgetDateRenderers.compact(context, id, snapshot, size, options)
         WidgetKind.DAILY -> WidgetDateRenderers.daily(context, id, snapshot, size, options)
         WidgetKind.MONTH -> WidgetDateRenderers.month(context, id, snapshot, size, options)
-        WidgetKind.WEEK -> WidgetDateRenderers.week(context, id, snapshot, size, options)
+        WidgetKind.WEEK -> WidgetWeekRenderer.week(context, id, snapshot, size, options)
         WidgetKind.AGENDA -> WidgetAgendaRenderer.render(context, id, snapshot, size, options)
     }
 
-    fun responsive(context: Context, kind: WidgetKind, id: Int, data: WidgetSnapshot): RemoteViews {
+    fun responsive(context: Context, kind: WidgetKind, id: Int, data: WidgetSnapshot,
+                   options: WidgetOptions = WidgetOptionsStore.read(context, id)): RemoteViews {
         val manager = AppWidgetManager.getInstance(context)
         val bundle = manager.getAppWidgetOptions(id)
-        val options = WidgetOptionsStore.read(context, id)
         if (Build.VERSION.SDK_INT >= 31) {
             @Suppress("DEPRECATION")
             val sizes = bundle.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)

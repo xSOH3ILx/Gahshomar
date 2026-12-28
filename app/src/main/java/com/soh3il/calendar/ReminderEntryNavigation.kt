@@ -28,3 +28,15 @@ internal fun ResolveReminderEntry(id: Long?, reminders: List<Reminder>?, onResol
         }
     }
 }
+
+/** A widget can be tapped after a commit but before the Room flow publishes its next list. */
+@Composable
+internal fun widgetEntryReady(destination: WidgetDestination?, reminders: List<Reminder>, db: Soh3ilDatabase): Boolean {
+    val id = destination?.reminderId ?: return true
+    if (reminders.any { it.id == id }) return true
+    return androidx.compose.runtime.key(id) {
+        androidx.compose.runtime.produceState(false, id) {
+            value = db.reminderDao().getReminderById(id) == null
+        }.value
+    }
+}

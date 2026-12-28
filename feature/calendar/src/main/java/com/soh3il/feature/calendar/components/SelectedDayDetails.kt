@@ -1,6 +1,7 @@
 package com.soh3il.feature.calendar.components
 
 import androidx.core.graphics.toColorInt
+import com.soh3il.core.jalali.intervalOn
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -228,9 +229,9 @@ fun SelectedDayDetails(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = if (rem.isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                textDecoration = if (rem.isEnabled) null else TextDecoration.LineThrough
+                                textDecoration = if (rem.isEnabled || rem.durationMinutes > 0) null else TextDecoration.LineThrough
                             )
-                            val timeStr = "\u200E${rem.hour.toPersianDigits().padStart(2, '۰')}:${rem.minute.toPersianDigits().padStart(2, '۰')}"
+                            val timeStr = rem.intervalOn(selectedDate, includeHour = true).toPersianDigits()
                             val recurrenceDetail = when (rem.recurrence.type) {
                                 RecurrenceType.NONE -> null
                                 RecurrenceType.DAILY -> if (rem.recurrence.interval <= 1) "روزانه" else "هر ${rem.recurrence.interval.toPersianDigits()} روز یکبار"
@@ -240,10 +241,11 @@ fun SelectedDayDetails(
                                 RecurrenceType.MONTHLY_GREGORIAN -> "هر ${rem.recurrence.interval.toPersianDigits()} ماه میلادی"
                                 RecurrenceType.YEARLY_GREGORIAN -> "هر ${rem.recurrence.interval.toPersianDigits()} سال میلادی"
                             }
-                            val doneLabel = if (rem.isEnabled) null else "انجام‌شده"
+                            val doneLabel = if (rem.isEnabled) null else if (rem.durationMinutes > 0) "بدون اعلان" else "انجام‌شده"
                             val subtitle = listOfNotNull(
-                                "ساعت $timeStr",
+                                timeStr,
                                 recurrenceDetail,
+                                if (rem.device != null) "تقویم گوشی" else null,
                                 doneLabel
                             ).joinToString(" • ")
                             Text(

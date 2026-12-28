@@ -27,10 +27,13 @@ object LocalCrashReporter {
         }
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
+            try {
                 crashFile(application).writeText(buildReport(application, thread, throwable))
+            } catch (_: Exception) {
+                android.util.Log.w("LocalCrashReporter", "Crash report could not be saved")
+            } finally {
+                defaultHandler?.uncaughtException(thread, throwable)
             }
-            defaultHandler?.uncaughtException(thread, throwable)
         }
     }
 

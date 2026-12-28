@@ -64,7 +64,8 @@ object UpdateChecker {
 
         executeRequest(request).use { response ->
             if (response.code != 200) throw IOException("بررسی نسخه با خطای سرور روبه‌رو شد")
-            val body = response.body?.string() ?: throw IOException("پاسخ بررسی نسخه خالی بود")
+            val body = response.body.string()
+            if (body.isBlank()) throw IOException("پاسخ بررسی نسخه خالی بود")
             val json = JSONObject(body)
             val latestVersionName = json.optString("tag_name", "").removePrefix("v")
             if (!latestVersionName.matches(Regex("[0-9]+(?:\\.[0-9]+)*")) ||
@@ -101,14 +102,19 @@ object UpdateChecker {
         return false
     }
 
-    fun openReleasePage(context: Context, url: String) {
-        if (!UpdateUrlPolicy.isAllowed(url)) return
-        runCatching {
+    fun openReleasePage(context: Context, url: String): Boolean {
+        if (!UpdateUrlPolicy.isAllowed(url)) return false
+        return try {
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, url.toUri()).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             )
+            true
+        } catch (_: android.content.ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
         }
     }
 }

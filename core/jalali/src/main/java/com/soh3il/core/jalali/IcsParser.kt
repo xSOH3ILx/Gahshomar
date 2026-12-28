@@ -57,6 +57,8 @@ object IcsParser {
         var inAlarm = false
         var currentSummary = ""
         var currentDescription = ""
+        var location = ""
+        var endProperty = ""
         var currentDtStart = ""
         var currentDtStartZoneId: ZoneId? = null
         var currentDtStartIsUtc = false
@@ -77,6 +79,8 @@ object IcsParser {
                 inAlarm = false
                 currentSummary = ""
                 currentDescription = ""
+                location = ""
+                endProperty = ""
                 currentDtStart = ""
                 currentDtStartZoneId = null
                 currentDtStartIsUtc = false
@@ -97,6 +101,7 @@ object IcsParser {
                     val parsed = parseEventToReminder(
                         summary = sanitizedSummary,
                         description = sanitizedDescription,
+                        location = location, endProperty = endProperty,
                         dtStart = currentDtStart,
                         dtStartZoneId = currentDtStartZoneId,
                         dtStartIsUtc = currentDtStartIsUtc,
@@ -140,6 +145,13 @@ object IcsParser {
                         trimmed.startsWith("DESCRIPTION:", ignoreCase = true) ||
                             trimmed.startsWith("DESCRIPTION;", ignoreCase = true) ->
                             currentDescription = unescapeIcs(trimmed.substringAfter(":"))
+                        trimmed.startsWith("LOCATION:", true) || trimmed.startsWith("LOCATION;", true) ->
+                            location = sanitizeText(unescapeIcs(trimmed.substringAfter(":")))
+                        trimmed.startsWith("DTEND:", true) || trimmed.startsWith("DTEND;", true) ||
+                            trimmed.startsWith("DURATION:", true) -> {
+                            if (strict) require(endProperty.isEmpty())
+                            endProperty = trimmed
+                        }
                         trimmed.startsWith("DTSTART:", ignoreCase = true) -> {
                             currentDtStart = trimmed.substring(8)
                             currentDtStartIsUtc = currentDtStart.endsWith("Z", ignoreCase = true)
@@ -180,6 +192,7 @@ object IcsParser {
     private fun parseEventToReminder(
         summary: String,
         description: String,
+        location: String, endProperty: String,
         dtStart: String,
         rrule: String,
         dtStartZoneId: ZoneId? = null,
@@ -247,6 +260,8 @@ object IcsParser {
 
             Reminder(
                 title = summary,
+                location = location, allDay = !hasTime,
+                durationMinutes = parseSpan(endProperty, localDateTime, !hasTime, zoneId),
                 description = description,
                 jalaliYear = jResult.jalali.year,
                 jalaliMonth = jResult.jalali.month,

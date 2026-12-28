@@ -24,7 +24,10 @@ class WidgetAgendaService : RemoteViewsService() {
                 val data = if (id <= 0) {
                     WidgetSnapshot.preview()
                 } else {
-                    runBlocking { WidgetUpdates.collectionSnapshot(applicationContext) }
+                    runBlocking {
+                        val local = WidgetUpdates.collectionSnapshot(applicationContext)
+                        WidgetSources(applicationContext, local).snapshot(WidgetKind.AGENDA, options)
+                    }
                 }
                 rows = WidgetAgendaRenderer.rows(data, options)
             } catch (error: CancellationException) {

@@ -77,6 +77,23 @@ class IcsRegressionTest {
         assertTrue("The source must be stopped before the full oversized line is read", bytesRead <= IcsParser.MAX_STREAM_BYTES + 1)
     }
 
+    @Test fun intervalsKeepDateDurationAndEscapedLocationAcrossNowruz() {
+        val a = com.soh3il.core.model.Reminder(title = "شب", jalaliYear = 1403, jalaliMonth = 12, jalaliDay = 30,
+            hour = 23, minute = 30, durationMinutes = 60, location = "خانه، اتاق; ۲", isEnabled = false)
+        val day = JalaliDate(1404, 1, 1)
+        assertTrue(a.visibleOn(day))
+        assertEquals("ادامه تا 00:30", a.intervalOn(day))
+        assertFalse(a.copy(durationMinutes = 30).visibleOn(day))
+        val b = a.copy(allDay = true, hour = 9, minute = 0, durationMinutes = 2880)
+        val payload = IcsExporter.exportToIcsString(listOf(a, b))
+        assertTrue(payload.contains("DTEND;VALUE=DATE:"))
+        assertEquals(listOf(a,b), IcsParser.importFromIcsStream(payload.byteInputStream(), strict = true))
+        assertTrue(b.visibleOn(day))
+        assertFalse(b.visibleOn(day.plusDays(1)))
+        assertTrue(a.copy(recurrence = com.soh3il.core.model.RecurrenceRule(
+            com.soh3il.core.model.RecurrenceType.DAILY)).visibleOn(day.plusDays(7)))
+    }
+
     @Test fun allDayImportPreservesTheDate() {
         val text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:fixture\r\nDTSTART;VALUE=DATE:20260321\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         val reminder = IcsParser.importFromIcsStream(ByteArrayInputStream(text.toByteArray())).single()

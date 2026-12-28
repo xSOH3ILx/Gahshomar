@@ -1,6 +1,11 @@
 package com.soh3il.feature.calendar.components
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
@@ -28,9 +33,10 @@ fun MonthGridView(
     today: JalaliDate,
     reminders: List<Reminder>,
     occasions: List<Occasion>,
+    onLongPress: ((JalaliDate) -> Unit)? = null,
     onDateSelected: (JalaliDate) -> Unit
 ) {
-    val counts = androidx.compose.runtime.remember(year, month, reminders) {
+    val counts = remember(year, month, reminders) {
         IntArray(JalaliDate.daysInMonth(year, month)) { index ->
             val day = JalaliDate(year, month, index + 1)
             reminders.count { it.visibleOn(day) }
@@ -44,42 +50,45 @@ fun MonthGridView(
     val totalCells = emptySlots + daysInMonth
     val rowCount = (totalCells + 6) / 7
 
-    // Keep the grid inside the viewport: landscape and large font scales must leave
-    // room for the selected-day details panel instead of clipping lower rows.
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-    ) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val minimumGridWidth = 48.dp * 7
-        val needsHorizontalScroll = maxWidth < minimumGridWidth
-        val gridWidth = if (needsHorizontalScroll) minimumGridWidth else maxWidth
-        val cellWidth = gridWidth / 7
-        val minimumHeight = maxOf(48.dp, 24.dp * LocalDensity.current.fontScale + 16.dp)
-        val gridBudget = maxHeight * 0.62f
-        val cellHeight = if (rowCount > 0) {
-            minOf(cellWidth, gridBudget / rowCount).coerceAtLeast(minimumHeight)
-        } else {
-            cellWidth
+        val inset = ((maxWidth - minimumGridWidth) / 2).coerceIn(0.dp, 8.dp)
+        val gridWidth = maxOf(minimumGridWidth, maxWidth - inset * 2)
+        val lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
+        val minimumHeight = with(LocalDensity.current) { (lineHeight.toDp() + 18.dp).coerceAtLeast(48.dp) }
+        // Fit the last week when it only needs a little more room. Keep the weekday labels
+        // and selected-day controls reachable on shorter screens.
+        val gridBudget = maxOf(maxHeight * 0.62f, minOf(minimumHeight * rowCount, maxHeight - 144.dp))
+        val visibleRows = (gridBudget / minimumHeight).toInt().coerceIn(1, rowCount)
+        val cellHeight = minOf(gridWidth / 7, gridBudget / visibleRows).coerceAtLeast(minimumHeight)
+        val height = minOf(gridBudget, cellHeight * visibleRows)
+        val revealSelection = remember { BringIntoViewRequester() }
+        LaunchedEffect(selectedDate, height, maxWidth) {
+            if (selectedDate.year == year && selectedDate.month == month) {
+                revealSelection.bringIntoView()
+            }
         }
-
-        val gridScrollState = rememberScrollState()
+        val horizontal = if (gridWidth > maxWidth) {
+            val center = with(LocalDensity.current) { ((gridWidth - maxWidth) / 2).roundToPx() }
+            Modifier.horizontalScroll(rememberScrollState(initial = center))
+        } else Modifier
         Column(
-            modifier = Modifier.fillMaxWidth()
-                .then(if (needsHorizontalScroll) Modifier.horizontalScroll(gridScrollState) else Modifier)
-                .width(gridWidth)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset).then(horizontal).width(gridWidth)
         ) {
             WeekdaysRow()
             Column(
                 Modifier.fillMaxWidth()
-                    .height(minOf(gridBudget, cellHeight * rowCount))
+                    .height(height)
                     .verticalScroll(rememberScrollState())
             ) {
                 for (row in 0 until rowCount) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (column in 0 until 7) {
                             val index = row * 7 + column
-                            Box(modifier = Modifier.weight(1f)) {
+                            val isSelected = selectedDate.year == year && selectedDate.month == month &&
+                                selectedDate.day == index - emptySlots + 1
+                            val reveal = if (isSelected) Modifier.bringIntoViewRequester(revealSelection) else Modifier
+                            Box(modifier = Modifier.weight(1f).then(reveal)) {
                                 if (index in emptySlots until totalCells) {
                                     val dayNumber = (index - emptySlots) + 1
                                     val cellDate = JalaliDate(year, month, dayNumber)
@@ -89,7 +98,7 @@ fun MonthGridView(
                                     val eventsCount = counts[dayNumber - 1]
                                     DayCell(
                                         dayNumber = dayNumber,
-                                        isSelected = cellDate == selectedDate,
+                                        isSelected = isSelected,
                                         isToday = cellDate == today,
                                         isHoliday = isFriday || isOfficialHoliday,
                                         isFriday = isFriday,
@@ -98,6 +107,7 @@ fun MonthGridView(
                                         monthName = cellDate.monthNameFa,
                                         eventsCount = eventsCount,
                                         cellHeight = cellHeight,
+                                        onLongClick = onLongPress?.let { add -> { add(cellDate) } },
                                         onClick = { onDateSelected(cellDate) }
                                     )
                                 } else {

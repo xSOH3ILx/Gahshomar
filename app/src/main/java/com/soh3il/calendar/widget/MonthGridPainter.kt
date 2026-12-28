@@ -52,17 +52,31 @@ internal class MonthGridPainter private constructor(    private val cellWidth: F
             cells: List<MonthCell>,
             colors: WidgetPalette,
             textScale: Float,
+            firstWeek: Int = 1,
+            weekWidthPx: Float = 0f,
         ): Bitmap {
             val typeface = ResourcesCompat.getFont(context, com.soh3il.core.designsystem.R.font.vazirmatn_bold)
                 ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val bitmap = createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val painter = MonthGridPainter(
-                cellWidth = widthPx / 7f,
+                cellWidth = (widthPx - weekWidthPx) / 7f,
                 cellHeight = heightPx / rows.toFloat(),
                 colors = colors,
                 typeface = typeface,
             )
+            if (weekWidthPx > 0) {
+                val ink = painter.textPaint.apply {
+                    color = colors.secondary
+                    textAlign = Paint.Align.CENTER
+                    textSize = min(weekWidthPx * .42f, painter.cellHeight * .42f) * textScale
+                }
+                repeat(rows) { row ->
+                    val baseline = (row + .5f) * painter.cellHeight - (ink.ascent() + ink.descent()) / 2
+                    canvas.drawText((firstWeek + row).toPersianDigits(), widthPx - weekWidthPx / 2, baseline, ink)
+                }
+                ink.textAlign = Paint.Align.LEFT
+            }
             cells.forEachIndexed { index, cell ->
                 val row = index / 7
                 val column = index % 7

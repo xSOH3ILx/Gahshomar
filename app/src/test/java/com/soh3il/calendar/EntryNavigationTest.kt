@@ -5,16 +5,23 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performScrollTo
 import com.soh3il.core.jalali.JalaliDate
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.hasSetTextAction
+import com.soh3il.core.designsystem.utils.toPersianDigits
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import com.soh3il.core.database.Soh3ilDatabase
@@ -142,7 +149,7 @@ class EntryNavigationTest {
         controller.recreate()
         compose.onNodeWithText("عنوان یادآور").assertTextContains("جلسهٔ فردا")
         compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
-        compose.onNodeWithText("ثبت و زمان‌بندی یادآور").performScrollTo().performClick()
+        compose.onNodeWithText("ثبت و زمان‌بندی یادآور").assertIsDisplayed().performClick()
         val dao = Soh3ilDatabase.getInstance(activity).reminderDao()
         compose.waitUntil(5_000) {
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -160,5 +167,125 @@ class EntryNavigationTest {
         compose.onNodeWithText("جلسهٔ فردا").performClick()
         compose.onNodeWithText("ویرایش یادآور").assertExists()
         compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
+    }
+
+    @Config(qualifiers = "w360dp-h740dp-mdpi")
+    @Test(timeout = 60_000) fun lastChosenViewSurvivesColdLaunchAndWidgetNavigation() {
+        fun relaunch() {
+            closeActivity()
+            launchActivity()
+        }
+        compose.onNodeWithText("ماهانه").assertIsSelected()
+        compose.onNodeWithText("هفتگی").performClick()
+        compose.onNodeWithContentDescription("هفته بعد").assertIsDisplayed()
+        relaunch()
+        compose.onNodeWithText("هفتگی").assertIsSelected()
+        compose.onNodeWithContentDescription("هفته بعد").assertIsDisplayed()
+
+        val target = com.soh3il.calendar.widget.WidgetDestination(JalaliDate.now().plusMonths(1))
+        deliver(com.soh3il.calendar.widget.WidgetNavigation.intent(activity, 2, target))
+        compose.onNodeWithText("ماهانه").assertIsSelected()
+        compose.onNodeWithText("${target.date.monthNameFa} ${target.date.year.toPersianDigits()}").assertExists()
+        relaunch()
+        compose.onNodeWithText("هفتگی").assertIsSelected()
+        compose.onNodeWithText("رویدادها").performClick()
+        relaunch()
+        compose.onNodeWithText("رویدادها").assertIsSelected()
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun selectionSurvivesWeekAndZoom() {
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithContentDescription("روز بعد").performClick()
+        compose.onNodeWithContentDescription("انتخاب ساعت ۱۰:۰۰").performClick()
+        compose.onNodeWithText("هفتگی").performClick()
+        compose.onNodeWithContentDescription("بزرگ‌نمایی").performClick()
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithText("۱۰:۰۰ تا ۱۱:۰۰").assertIsDisplayed()
+        compose.onNodeWithText("ثبت بازه").performClick()
+        compose.onNodeWithText("ساعت ۱۰:۰۰").assertExists()
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun recurringWidgetShowsSelectedOccurrenceWithoutMovingAnchor() {
+        val date = JalaliDate(1406, 1, 1)
+        val reminder = Reminder(title = "هفتگی", jalaliYear = date.year, jalaliMonth = date.month, jalaliDay = date.day,
+            hour = 9, minute = 0, recurrence = com.soh3il.core.model.RecurrenceRule(com.soh3il.core.model.RecurrenceType.DAILY))
+        val dao = Soh3ilDatabase.getInstance(activity).reminderDao()
+        val id = runBlocking { dao.insertReminder(ReminderEntity.fromDomain(reminder)) }
+        val target = com.soh3il.calendar.widget.WidgetDestination(date.plusDays(7), reminderId = id)
+        deliver(com.soh3il.calendar.widget.WidgetNavigation.intent(activity, 2, target))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("نوبت ۱۴۰۶/۰۱/۰۸", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("شروع  ۱۴۰۶/۰۱/۰۱").assertExists()
+        org.junit.Assert.assertEquals(1, runBlocking { dao.getAllRemindersSync().single { it.id == id }.jalaliDay })
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun typedPersianAndArabicTimesSaveExactRangeWithoutDragging() {
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithContentDescription("روز بعد").performClick()
+        compose.onNodeWithContentDescription("افزودن رویداد ساعت ۱۰:۰۰").performClick()
+        compose.onNodeWithText("عنوان یادآور").performTextInput("زمان دقیق")
+        compose.onNodeWithText("شروع  ", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("سال/ماه/روز").performTextReplacement("۱۴۱۰/٠١/٠٥")
+        compose.onNodeWithText("تأیید تاریخ").performScrollTo().performClick()
+        fun enter(hour: String, minute: String) {
+            compose.onNodeWithText("ساعت").performScrollTo().performTextReplacement(hour)
+            compose.onNodeWithText("دقیقه").performTextReplacement(minute)
+            compose.onNodeWithText("تایید زمان").performScrollTo().performClick()
+        }
+        compose.onNodeWithText("تغییر ساعت").performScrollTo().performClick()
+        enter("۱۰", "۱۵")
+        compose.onNodeWithText("تغییر پایان", substring = true).performScrollTo().performClick()
+        enter("١١", "٣٠")
+        compose.onNodeWithText("ثبت و زمان‌بندی یادآور").assertIsDisplayed().performClick()
+        val dao = Soh3ilDatabase.getInstance(activity).reminderDao()
+        compose.waitUntil(5_000) {
+            runBlocking { dao.getAllRemindersSync().any { it.title == "زمان دقیق" } }
+        }
+        val row = runBlocking { dao.getAllRemindersSync().single { it.title == "زمان دقیق" } }
+        org.junit.Assert.assertEquals(JalaliDate(1410, 1, 5), JalaliDate(row.jalaliYear, row.jalaliMonth, row.jalaliDay))
+        org.junit.Assert.assertEquals(615, row.hour * 60 + row.minute)
+        org.junit.Assert.assertEquals(75, row.durationMinutes)
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun agendaKeepsFarDateAcrossSearchAndRecreation() {
+        val date = JalaliDate.now().plusMonths(6)
+        deliver(com.soh3il.calendar.widget.WidgetNavigation.intent(activity, 2,
+            com.soh3il.calendar.widget.WidgetDestination(date)))
+        compose.onNodeWithText("رویدادها").performClick()
+        val label = "${date.dayOfWeekNameFa}، ${date.day.toPersianDigits()} ${date.monthNameFa}"
+        fun checkDate() {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(label).assertIsDisplayed()
+        }
+        checkDate()
+        compose.onNode(hasSetTextAction()).performTextInput("جستجوی دور")
+        compose.onNodeWithContentDescription("پاک کردن").performClick()
+        checkDate()
+        controller.recreate()
+        checkDate()
+        compose.onNodeWithText(label).performClick()
+        compose.onNodeWithContentDescription("روز بعد").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-mdpi")
+    @Test(timeout = 60_000) fun draggingTheSelectionMovesItAndItsBottomHandleResizesIt() {
+        compose.onNodeWithText("روزانه").performClick()
+        compose.onNodeWithContentDescription("انتخاب ساعت ۱۰:۰۰").performClick()
+        val block = compose.onNodeWithContentDescription("بازهٔ انتخابی")
+        block.performTouchInput {
+            val delta = Offset(0f, height * .60f)
+            swipe(center, center + delta, 320)
+        }
+        compose.onNodeWithText("۱۰:۳۰ تا ۱۱:۳۰").assertIsDisplayed()
+        block.performTouchInput {
+            val bottom = Offset(center.x, height * .92f)
+            swipe(bottom, bottom + Offset(0f, height * .35f), 320)
+        }
+        compose.onNodeWithText("۱۰:۳۰ تا ۱۱:۴۵").assertIsDisplayed()
     }
 }

@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
@@ -19,7 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -28,26 +26,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.soh3il.core.designsystem.components.FarsiCard
-import com.soh3il.core.designsystem.utils.PersianDigitVisualTransformation
-import com.soh3il.core.designsystem.utils.toEnglishDigits
+import com.soh3il.core.designsystem.components.FarsiNumberField
 import com.soh3il.core.designsystem.utils.toIntStandardOrNull
 import com.soh3il.core.designsystem.utils.toPersianDigits
-import com.soh3il.core.designsystem.utils.toStandardDigits
+import com.soh3il.core.jalali.CalendarTimeZone
 import com.soh3il.core.jalali.DateConverter
 import com.soh3il.core.jalali.JalaliDate
-import com.soh3il.core.jalali.CalendarTimeZone
 import java.time.LocalDate
 
 internal fun parseJalaliConversion(yearText: String, monthText: String, dayText: String): DateConverter.ConversionResult? {
@@ -80,20 +73,21 @@ fun DateConverterDialog(
 
     var mode by rememberSaveable { mutableIntStateOf(0) } // 0=From Jalali, 1=From Gregorian
 
-    var jYear by rememberSaveable { mutableStateOf(todayJ.year.toString()) }
-    var jMonth by rememberSaveable { mutableStateOf(todayJ.month.toString()) }
-    var jDay by rememberSaveable { mutableStateOf(todayJ.day.toString()) }
-
-    var gYear by rememberSaveable { mutableStateOf(todayG.year.toString()) }
-    var gMonth by rememberSaveable { mutableStateOf(todayG.monthValue.toString()) }
-    var gDay by rememberSaveable { mutableStateOf(todayG.dayOfMonth.toString()) }
-
-    val conversionResult = remember(mode, jYear, jMonth, jDay, gYear, gMonth, gDay) {
-        if (mode == 0) {
-            parseJalaliConversion(jYear, jMonth, jDay)
-        } else {
-            parseGregorianConversion(gYear, gMonth, gDay)
-        }
+    val jalali = listOf(
+        rememberTextFieldState(todayJ.day.toString()),
+        rememberTextFieldState(todayJ.month.toString()),
+        rememberTextFieldState(todayJ.year.toString())
+    )
+    val gregorian = listOf(
+        rememberTextFieldState(todayG.dayOfMonth.toString()),
+        rememberTextFieldState(todayG.monthValue.toString()),
+        rememberTextFieldState(todayG.year.toString())
+    )
+    val fields = if (mode == 0) jalali else gregorian
+    val (day, month, year) = fields.map { it.text.toString() }
+    val conversionResult = remember(mode, day, month, year) {
+        if (mode == 0) parseJalaliConversion(year, month, day)
+        else parseGregorianConversion(year, month, day)
     }
 
     AlertDialog(
@@ -145,87 +139,17 @@ fun DateConverterDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Input fields based on mode
-                if (mode == 0) {
-                    Text(
-                        text = "تاریخ خورشیدی را وارد کنید:",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = jDay,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) jDay = s },
-                            label = { Text("روز") },
-                            modifier = Modifier.weight(1f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = jMonth,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) jMonth = s },
-                            label = { Text("ماه") },
-                            modifier = Modifier.weight(1f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = jYear,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 4 && s.all { c -> c.isDigit() }) jYear = s },
-                            label = { Text("سال") },
-                            modifier = Modifier.weight(1.5f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "تاریخ میلادی را وارد کنید:",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = gDay,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) gDay = s },
-                            label = { Text("روز") },
-                            modifier = Modifier.weight(1f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = gMonth,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 2 && s.all { c -> c.isDigit() }) gMonth = s },
-                            label = { Text("ماه") },
-                            modifier = Modifier.weight(1f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = gYear,
-                            onValueChange = { val s = it.toEnglishDigits(); if (s.length <= 4 && s.all { c -> c.isDigit() }) gYear = s },
-                            label = { Text("سال") },
-                            modifier = Modifier.weight(1.5f),
-                            visualTransformation = PersianDigitVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
-                        )
-                    }
+                Text(
+                    text = if (mode == 0) "تاریخ خورشیدی را وارد کنید" else "تاریخ میلادی را وارد کنید",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FarsiNumberField(fields[0], "روز", 2, Modifier.weight(1f))
+                    FarsiNumberField(fields[1], "ماه", 2, Modifier.weight(1f))
+                    FarsiNumberField(fields[2], "سال", 4, Modifier.weight(1.5f))
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))

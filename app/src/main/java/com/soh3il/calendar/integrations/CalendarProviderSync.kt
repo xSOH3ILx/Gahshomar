@@ -27,12 +27,13 @@ object CalendarProviderSync {
 
         try {
             // Validate the whole selection before writing any event.
-            val export = reminders.filter { it.id != 0L && it.isEnabled }.map { reminder ->
+            val export = reminders.filter { it.id > 0 && (it.isEnabled || it.durationMinutes > 0) }.map { reminder ->
                 val rule = reminder.toDeviceCalendarRrule()
+                val zone = if (reminder.allDay) java.time.ZoneOffset.UTC else CalendarTimeZone.current
                 val anchor = JalaliDate(reminder.jalaliYear, reminder.jalaliMonth, reminder.jalaliDay)
-                    .toEpochMillis(reminder.hour, reminder.minute, 0, CalendarTimeZone.current)
+                    .toEpochMillis(if (reminder.allDay) 0 else reminder.hour, if (reminder.allDay) 0 else reminder.minute, 0, zone)
                 val start = if (reminder.recurrence.type == RecurrenceType.WEEKLY) {
-                    requireNotNull(JalaliRecurrenceEngine.calculateNextTrigger(reminder, anchor - 1L)) {
+                    requireNotNull(JalaliRecurrenceEngine.calculateNextTrigger(reminder.copy(isEnabled = true, hour = if (reminder.allDay) 0 else reminder.hour), anchor - 1L, zone)) {
                         "قاعدهٔ تکرار هفتگی تاریخ معتبری ندارد"
                     }
                 } else anchor
@@ -48,14 +49,20 @@ object CalendarProviderSync {
                     put(CalendarContract.Events.TITLE, reminder.title)
                     put(CalendarContract.Events.DESCRIPTION, "${reminder.description}\n$marker")
                     put(CalendarContract.Events.DTSTART, start)
-                    put(CalendarContract.Events.EVENT_TIMEZONE, CalendarTimeZone.current.id)
+                    put(CalendarContract.Events.EVENT_LOCATION, reminder.location)
+                    put(CalendarContract.Events.ALL_DAY, if (reminder.allDay) 1 else 0)
+                    put(CalendarContract.Events.EVENT_TIMEZONE, if (reminder.allDay) "UTC" else CalendarTimeZone.current.id)
                     if (rrule == null) {
-                        put(CalendarContract.Events.DTEND, start + 60 * 60 * 1000L)
+                        put(CalendarContract.Events.DTEND, DeviceEvents.endTime(start, reminder))
                         putNull(CalendarContract.Events.RRULE)
                         putNull(CalendarContract.Events.DURATION)
                     } else {
                         put(CalendarContract.Events.RRULE, rrule)
-                        put(CalendarContract.Events.DURATION, "PT1H")
+                        put(CalendarContract.Events.DURATION, when {
+                            reminder.allDay -> "P${reminder.durationMinutes / 1440}D"
+                            reminder.durationMinutes == 0 -> "PT1H"
+                            else -> "PT${reminder.durationMinutes}M"
+                        })
                         putNull(CalendarContract.Events.DTEND)
                     }
                 }

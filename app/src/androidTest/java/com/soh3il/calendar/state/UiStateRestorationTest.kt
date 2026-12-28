@@ -2,10 +2,11 @@ package com.soh3il.calendar.state
 
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.soh3il.core.designsystem.theme.Soh3ilTheme
 import com.soh3il.core.designsystem.utils.toPersianDigits
@@ -24,7 +25,8 @@ class UiStateRestorationTest {
             Soh3ilTheme { AddReminderSheet(initialDate = JalaliDate(1405, 8, 23), onDismiss = {}, onSaveReminder = {}) }
         }
         compose.onNodeWithText("عنوان یادآور").performTextInput("آزمون حفظ پیش‌نویس")
-        compose.onNodeWithText("توضیحات یا یادداشت (اختیاری)").performTextInput("یادداشت آزمایشی")
+        compose.onNodeWithText("جزئیات بیشتر").performScrollTo().performClick()
+        compose.onNodeWithText("توضیحات یا یادداشت (اختیاری)").performScrollTo().performTextInput("یادداشت آزمایشی")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("عنوان یادآور").assertTextContains("آزمون حفظ پیش‌نویس")
         compose.onNodeWithText("توضیحات یا یادداشت (اختیاری)").assertTextContains("یادداشت آزمایشی")

@@ -69,7 +69,10 @@ internal fun SettingsTab(
                 }
             }
         },
-        backupControls = { BackupControls(context, db) },
+        backupControls = {
+            com.soh3il.calendar.integrations.DeviceCalendarSettings(context)
+            BackupControls(context, db)
+        },
         onAutoBackupToggled = { enabled ->
             UserPreferences.setAutoBackupEnabled(context, enabled)
             BackupJob.reconcile(context)

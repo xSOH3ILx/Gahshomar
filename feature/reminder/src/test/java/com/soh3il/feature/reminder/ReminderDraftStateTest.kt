@@ -10,6 +10,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReminderDraftStateTest {
+    @Test fun timedAndAllDayEventDraftsKeepInclusiveEndAndMultipleAlerts() {
+        val date = JalaliDate(1403, 12, 30)
+        val draft = ReminderDraftState(date, null, initialHour = 23, initialMinute = 30)
+        assertFalse(draft.setEnd(date, 30))
+        assertEquals(date.plusDays(1), draft.endDate)
+        assertTrue(draft.setEnd(date.plusDays(1), 45))
+        assertEquals(75, draft.duration)
+        draft.allDay = true
+        draft.additional = listOf(10, 30)
+        draft.location = "خانه"
+        assertTrue(draft.setEnd(date.plusDays(1), 0))
+        val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+        val saved = with(ReminderDraftState.Saver) { scope.save(draft) }!!
+        val event = ReminderDraftState.Saver.restore(saved)!!.buildEvent(null)
+        assertEquals(2880, event.durationMinutes)
+        assertTrue(event.allDay)
+        assertEquals("خانه", event.location)
+        assertEquals(listOf(10L,30L), event.preReminders.map { it.toMinutes() })
+    }
+
     @Test fun agendaTimeFollowsTheClockUntilTheUserChoosesNotificationMode() {
         val date = JalaliDate(1405, 8, 24)
         val now = date.toEpochMillis(10, 15)

@@ -39,6 +39,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -266,10 +267,11 @@ internal fun WidgetConfigurationScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                        val slider = rememberSliderState(options.opacity, trackRange = .25f..1f)
+                        slider.value = options.opacity
                         Slider(
-                            value = options.opacity,
+                            state = slider,
                             onValueChange = { onChange(options.copy(opacity = it)) },
-                            valueRange = .25f..1f,
                             enabled = !saving,
                         )
                     }
@@ -286,10 +288,11 @@ internal fun WidgetConfigurationScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                        val slider = rememberSliderState(options.textScale, trackRange = .85f..1.3f)
+                        slider.value = options.textScale
                         Slider(
-                            value = options.textScale,
+                            state = slider,
                             onValueChange = { onChange(options.copy(textScale = it)) },
-                            valueRange = .85f..1.3f,
                             enabled = !saving,
                         )
                     }
@@ -326,13 +329,14 @@ internal fun WidgetConfigurationScreen(
                         )
                     }
                     FarsiSwitchRow(
-                        title = if (kind == WidgetKind.COMPACT) "نشانگر تعداد یادآورهای امروز" else "نمایش یادآورها",
+                        title = if (kind == WidgetKind.COMPACT) "نشانگر تعداد یادآورهای امروز" else "نمایش رویدادها و یادآورها",
                         checked = options.showReminders,
                         onCheckedChange = { if (!saving) onChange(options.copy(showReminders = it)) },
                     )
-                    if (kind == WidgetKind.DAILY || kind == WidgetKind.AGENDA) {
+                    WidgetEventOptions(kind, options, saving, onChange)
+                    if (kind != WidgetKind.COMPACT) {
                         FarsiSwitchRow(
-                            title = "مخفی‌سازی عنوان یادآورها",
+                            title = "مخفی‌سازی عنوان رویدادها",
                             subtitle = "جلوگیری از نمایش عنوان خصوصی روی صفحه اصلی",
                             checked = options.hideTitles,
                             onCheckedChange = { if (!saving) onChange(options.copy(hideTitles = it)) },

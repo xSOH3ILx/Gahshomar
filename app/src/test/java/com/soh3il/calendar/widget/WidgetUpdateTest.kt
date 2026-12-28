@@ -89,4 +89,23 @@ class WidgetUpdateTest {
         assertTrue(root.findViewById<TextView>(R.id.widget_error_message).text.toString().contains("در دسترس نیست"))
     }
 
+
+    @Test fun quickEntryRoundsAtTapAndRollsOverToTheNextSolarYear() {
+        val last = JalaliDate(1403, 12, 30)
+        val first = com.soh3il.calendar.EditorTarget.quick(last.toEpochMillis(10, 0))
+        assertEquals(630, first.start)
+        val late = com.soh3il.calendar.EditorTarget.quick(last.toEpochMillis(23, 50))
+        assertEquals(JalaliDate(1404, 1, 1).toJdn(), late.date)
+        assertEquals(0, late.start)
+    }
+
+    @Test fun deviceOccurrencesUseDistinctIntentsAndSurviveParsing() {
+        val context = RuntimeEnvironment.getApplication()
+        val date = JalaliDate(1405, 1, 1)
+        val event = com.soh3il.core.model.DeviceOccurrence(44, date.toEpochMillis(10), date.toEpochMillis(11))
+        val first = WidgetDestination(date, device = event)
+        val second = first.copy(device = event.copy(begin = date.toEpochMillis(11), end = date.toEpochMillis(12)))
+        assertEquals(first, WidgetNavigation.parse(WidgetNavigation.intent(context, 1, first)))
+        assertNotEquals(WidgetNavigation.pending(context, 1, first), WidgetNavigation.pending(context, 1, second))
+    }
 }

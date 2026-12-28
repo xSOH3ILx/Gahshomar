@@ -19,9 +19,14 @@ data class WidgetOptions(
     val showOccasions: Boolean = true,
     val showReminders: Boolean = true,
     val hideTitles: Boolean = false,
-    val monthJdn: Long? = null
+    val monthJdn: Long? = null,
+    val agendaDays: Int = 7,
+    val simpleMonth: Boolean = false,
+    val weekNumbers: Boolean = false,
+    val includeDevice: Boolean = false
 ) {
     init {
+        require(agendaDays == 7 || agendaDays == 14)
         require(opacity in 0.25f..1f && textScale in 0.85f..1.3f) { "Invalid widget appearance" }
         require(monthJdn == null || monthJdn in JalaliDate(1, 1, 1).toJdn()..JalaliDate(9999, 12, JalaliDate.daysInMonth(9999, 12)).toJdn()) { "Invalid widget month" }
     }
@@ -48,6 +53,10 @@ object WidgetOptionsStore {
             showGregorian = json.getBoolean("gregorian"), showHijri = json.getBoolean("hijri"),
             showOccasions = json.getBoolean("occasions"), showReminders = json.getBoolean("reminders"),
             hideTitles = json.getBoolean("hideTitles"),
+            agendaDays = json.optInt("agendaDays", 7),
+            simpleMonth = json.optBoolean("simpleMonth"),
+            weekNumbers = json.optBoolean("weekNumbers"),
+            includeDevice = json.optBoolean("includeDevice"),
             monthJdn = if (json.isNull("month")) null else json.getLong("month")
         )
     }
@@ -67,6 +76,10 @@ object WidgetOptionsStore {
     }
 
     fun encode(options: WidgetOptions): String = JSONObject().apply {
+            put("agendaDays", options.agendaDays)
+            put("simpleMonth", options.simpleMonth)
+            put("weekNumbers", options.weekNumbers)
+            put("includeDevice", options.includeDevice)
             put("version", 1); put("theme", options.theme.name); put("dynamic", options.dynamicColors)
             put("accent", options.accent.name); put("opacity", options.opacity); put("scale", options.textScale)
             put("gregorian", options.showGregorian); put("hijri", options.showHijri)

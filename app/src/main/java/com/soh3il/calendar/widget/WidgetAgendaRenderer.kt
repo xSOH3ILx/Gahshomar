@@ -19,15 +19,17 @@ internal data class WidgetAgendaRow(
     val destination: WidgetDestination,
     val isHoliday: Boolean = false,
     val countdownLabel: String? = null,
+    val showDate: Boolean = true,
+    val today: Boolean = false,
 )
 
 internal object WidgetAgendaRenderer {
     fun rows(data: WidgetSnapshot, options: WidgetOptions): List<WidgetAgendaRow> {
-        val occurrences = if (options.showReminders) data.occurrences(data.today, 7).filter { it.epochMillis >= data.now } else emptyList()
+        val occurrences = if (options.showReminders) data.occurrences(data.today, options.agendaDays).filter { it.date != data.today || it.upcoming(data.now) } else emptyList()
         val todayJdn = data.today.toJdn()
         val rows = buildList {
             if (options.showOccasions) {
-                (0..6).map { data.today.plusDays(it.toLong()).year }.distinct()
+                (0 until options.agendaDays).map { data.today.plusDays(it.toLong()).year }.distinct()
                     .filterNot(com.soh3il.core.jalali.IranianHolidays::hasOfficialLunarHolidays)
                     .forEach { year ->
                         add(
@@ -42,7 +44,8 @@ internal object WidgetAgendaRenderer {
                         )
                     }
             }
-            repeat(7) { offset ->
+            repeat(options.agendaDays) { offset ->
+                val first = size
                 val date = data.today.plusDays(offset.toLong())
                 val dateLabel = when (offset) {
                     0 -> "امروز · ${WidgetSurface.fullDate(date)}"
@@ -53,7 +56,7 @@ internal object WidgetAgendaRenderer {
                     data.occasions(date).forEach { occasion ->
                         add(
                             WidgetAgendaRow(
-                                date = dateLabel,
+                                date = dateLabel, showDate = size == first, today = offset == 0,
                                 text = occasion.titleFa,
                                 destination = WidgetDestination(date),
                                 isHoliday = occasion.isHoliday,
@@ -62,8 +65,6 @@ internal object WidgetAgendaRenderer {
                     }
                 }
                 occurrences.filter { it.date == date }.forEach { occ ->
-                    val title = if (options.hideTitles) "یادآور" else occ.reminder.title
-                    val time = WidgetDateRenderers.time(occ.reminder.hour, occ.reminder.minute)
                     val countdownLabel = if (occ.reminder.showCountdown) {
                         val diffDays = (date.toJdn() - todayJdn).toInt()
                         if (diffDays <= 0) "امروز" else "${diffDays.toPersianDigits()} روز"
@@ -72,9 +73,9 @@ internal object WidgetAgendaRenderer {
                     }
                     add(
                         WidgetAgendaRow(
-                            date = dateLabel,
-                            text = "$time  $title",
-                            destination = WidgetDestination(date, reminderId = occ.reminder.id),
+                            date = dateLabel, showDate = size == first, today = offset == 0,
+                            text = occ.label(options),
+                            destination = occ.destination(),
                             isHoliday = false,
                             countdownLabel = countdownLabel,
                         ),
@@ -93,7 +94,8 @@ internal object WidgetAgendaRenderer {
         return RemoteViews(context.packageName, R.layout.widget_agenda_row).apply {
             WidgetSurface.tint(this, R.id.agenda_row_bg, colors.surfaceContainerHigh)
             WidgetSurface.tint(this, R.id.agenda_indicator, if (value.isHoliday) colors.holiday else colors.accent)
-            WidgetSurface.text(this, R.id.agenda_date, value.date, if (value.isHoliday) colors.holiday else colors.secondary, 11.5f, options)
+            setViewVisibility(R.id.agenda_date, if (value.showDate) View.VISIBLE else View.GONE)
+            WidgetSurface.text(this, R.id.agenda_date, value.date, if (value.isHoliday) colors.holiday else if (value.today) colors.accent else colors.secondary, 11.5f, options)
             WidgetSurface.text(this, R.id.agenda_text, value.text, colors.text, 13f, options)
             if (value.countdownLabel != null) {
                 setViewVisibility(R.id.agenda_countdown_container, View.VISIBLE)
@@ -116,10 +118,10 @@ internal object WidgetAgendaRenderer {
         return RemoteViews(context.packageName, R.layout.widget_calendar_agenda).apply {
             WidgetSurface.apply(context, this, size, options)
             WidgetSurface.fittedText(
-                context, this, R.id.agenda_title, "رویدادهای ۷ روز پیش رو",
+                context, this, R.id.agenda_title, "رویدادهای ${options.agendaDays.toPersianDigits()} روز پیش رو",
                 colors.text, (size.width - 126f).coerceAtLeast(80f), 40f, 15f, options, bold = true, minSp = 8f,
             )
-            WidgetSurface.text(this, R.id.agenda_empty, "در هفت روز آینده رویدادی برای نمایش ندارید", colors.secondary, 13f, options)
+            WidgetSurface.text(this, R.id.agenda_empty, "در ${options.agendaDays.toPersianDigits()} روز آینده رویدادی برای نمایش ندارید", colors.secondary, 13f, options)
             WidgetSurface.configure(context, this, id, colors, bgViewId = R.id.widget_configure_bg)
             WidgetSurface.tint(this, R.id.agenda_add_bg, colors.surfaceContainerHigh)
             WidgetSurface.tint(this, R.id.widget_add, colors.accent)

@@ -287,4 +287,64 @@ class WidgetRenderingLocalTest {
             if (sub.visibility == View.VISIBLE) assertTrue(sub.layout.height <= sub.height)
         }
     }
+
+    @Test fun agendaGroupsTodayIncludesSilentEventsAndHonorsHorizon() {
+        val early = Reminder(11, "عنوان خصوصی", jalaliYear = date.year, jalaliMonth = date.month,
+            jalaliDay = date.day, hour = 9, minute = 30, durationMinutes = 90, isEnabled = false)
+        val later = date.plusDays(13)
+        val snapshot = WidgetSnapshot(date.toEpochMillis(10), listOf(early, early.copy(id = 12, allDay = true,
+            durationMinutes = 1440), early.copy(id = 13, durationMinutes = 30),
+            early.copy(id = 14, jalaliYear = later.year, jalaliMonth = later.month, jalaliDay = later.day)))
+        val options = WidgetOptions(showOccasions = false, hideTitles = true)
+        val week = WidgetAgendaRenderer.rows(snapshot, options)
+        assertEquals(listOf(12L, 11L), week.map { it.destination.reminderId })
+        val rows = WidgetAgendaRenderer.rows(snapshot, options.copy(agendaDays = 14))
+        assertEquals(listOf(true, false, true), rows.map { it.showDate })
+        assertEquals(later, rows.last().destination.date)
+        val row = WidgetAgendaRenderer.row(context(), rows[1], options).apply(context(), FrameLayout(context()))
+        assertEquals(View.GONE, row.findViewById<TextView>(R.id.agenda_date).visibility)
+        assertFalse(row.contentDescription.toString().contains(early.title))
+        assertFalse(row.findViewById<TextView>(R.id.agenda_text).text.contains(early.title))
+        assertTrue(row.contentDescription.toString().contains("۰۹:۳۰"))
+    }
+
+    @Test fun monthAndWeekAdaptWithoutRevealingTitles() {
+        val event = Reminder(1, "خصوصی", jalaliYear = date.year, jalaliMonth = date.month,
+            jalaliDay = date.day, hour = 12, minute = 30, durationMinutes = 60)
+        val options = WidgetOptions(hideTitles = true, weekNumbers = true)
+        val large = render(WidgetKind.MONTH, 440, 450, 1.5f, options, listOf(event))
+        val small = render(WidgetKind.MONTH, 260, 200, 1.5f, options, listOf(event))
+        assertEquals(View.VISIBLE, large.findViewById<View>(R.id.month_week_label).visibility)
+        assertEquals(View.GONE, small.findViewById<View>(R.id.month_week_label).visibility)
+        assertTrue(large.findViewById<View>(WidgetViewIds.monthCells[10]).contentDescription.toString().contains("هفتهٔ"))
+        for (cell in WidgetViewIds.monthCells) {
+            assertFalse(large.findViewById<View>(cell).contentDescription.toString().contains(event.title))
+        }
+        val week = render(WidgetKind.WEEK, 420, 230, 1.5f, options, listOf(event))
+        val next = week.findViewById<TextView>(R.id.week_next_event)
+        assertEquals(View.VISIBLE, next.visibility)
+        assertTrue(next.text.contains("۱۲:۳۰"))
+        assertFalse(next.contentDescription.toString().contains(event.title))
+        assertFalse(next.text.contains(event.title))
+        assertEquals(View.GONE, render(WidgetKind.WEEK, 250, 140, 1f, options, listOf(event))
+            .findViewById<TextView>(R.id.week_next_event).visibility)
+    }
+
+    @Test fun overnightEventsRemainVisibleUntilTheirExclusiveEnd() {
+        val r = Reminder(8, "شب", jalaliYear = date.year, jalaliMonth = date.month, jalaliDay = date.day,
+            hour = 23, minute = 30, durationMinutes = 60, isEnabled = false)
+        val tomorrow = date.plusDays(1)
+        val options = WidgetOptions(showOccasions = false)
+        fun rows(minute: Int) = WidgetAgendaRenderer.rows(WidgetSnapshot(tomorrow.toEpochMillis(0, minute), listOf(r)), options)
+        assertEquals(tomorrow, rows(29).single().destination.date)
+        assertTrue(rows(30).isEmpty())
+    }
+
+    @Test fun largeAgendaKeepsBoundAndLinkToCalendar() {
+        val events = List(280) { Reminder(it + 1L, "عنوان", jalaliYear = date.year, jalaliMonth = date.month,
+            jalaliDay = date.day, hour = 12, minute = 0) }
+        val rows = WidgetAgendaRenderer.rows(WidgetSnapshot(date.toEpochMillis(10), events), WidgetOptions(showOccasions = false))
+        assertEquals(200, rows.size)
+        assertNull(rows.last().destination.reminderId)
+    }
 }

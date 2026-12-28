@@ -1,10 +1,5 @@
 package com.soh3il.core.designsystem.utils
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
-
 /**
  * Fast allocation-light converter from English digits (0-9) to Persian digits (۰-۹)
  */
@@ -55,17 +50,3 @@ fun String.toIntStandardOrNull(): Int? = this.toEnglishDigits().trim().toIntOrNu
  * Parses String to Long supporting both Persian and Arabic numerals.
  */
 fun String.toLongStandardOrNull(): Long? = this.toEnglishDigits().trim().toLongOrNull()
-
-/**
- * VisualTransformation preserving 1-to-1 OffsetMapping.Identity to render numerals
- * in Persian (۰-۹) on screen without breaking TextField cursor positioning or selection.
- */
-class PersianDigitVisualTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val converted = text.text.toPersianDigits()
-        return TransformedText(
-            text = AnnotatedString(converted),
-            offsetMapping = OffsetMapping.Identity
-        )
-    }
-}

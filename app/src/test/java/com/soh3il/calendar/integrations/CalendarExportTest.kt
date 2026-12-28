@@ -46,6 +46,13 @@ class CalendarExportTest {
             if (uri == CalendarContract.Events.CONTENT_URI && nullEventQuery) return null
             if (uri == CalendarContract.Events.CONTENT_URI) eventQueryArgs = args?.toList().orEmpty()
             return MatrixCursor(projection).apply {
+                if (uri.toString().startsWith(CalendarContract.Instances.CONTENT_URI.toString())) {
+                    val begin = com.soh3il.core.jalali.JalaliDate(1406, 1, 1).toEpochMillis(10)
+                    listOf(10L, 10L, 11L).forEach { id ->
+                        addRow(arrayOf<Any?>(id, begin, begin + 3600000, 0, "جلسه",
+                            if (id == 11L) "[SOH3IL_REMINDER:2]" else "", null, 0xff228833.toInt()))
+                    }
+                }
                 if (uri == CalendarContract.Calendars.CONTENT_URI) addRow(arrayOf<Any>(7L, CalendarContract.Calendars.CAL_ACCESS_OWNER))
                 if (uri == CalendarContract.Events.CONTENT_URI && existingEventId != null) addRow(arrayOf<Any?>(existingEventId, existingDescription))
                 if (uri == CalendarContract.Events.CONTENT_URI && secondEventId != null) addRow(arrayOf<Any?>(secondEventId, existingDescription))
@@ -70,6 +77,42 @@ class CalendarExportTest {
         shadowOf(context).grantPermissions(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR)
         return Provider().also { ShadowContentResolver.registerProviderInternal(CalendarContract.AUTHORITY, it) }
     }
+    @Test fun selectedCalendarSkipsLocalExportsAndDuplicateInstances() {
+        provider()
+        val date = com.soh3il.core.jalali.JalaliDate(1406, 1, 1)
+        val prefs = DeviceEvents.prefs(context)
+        prefs.edit().putStringSet("visible", setOf("7")).apply()
+        try {
+            val row = DeviceEvents.read(context, date, 3, setOf(2L)).single()
+            assertEquals(60, row.durationMinutes)
+            assertEquals(10L, row.device!!.eventId)
+            assertTrue(row.id < 0)
+            shadowOf(context).denyPermissions(android.Manifest.permission.READ_CALENDAR)
+            assertTrue(DeviceEvents.read(context, date, 3, emptySet()).isEmpty())
+        } finally { prefs.edit().clear().apply() }
+    }
+
+    @Test fun deviceEditorGetsTheExactSpanAndNoLocalWrite() {
+        val event = reminder(RecurrenceType.NONE).copy(hour = 23, minute = 30, durationMinutes = 75, location = "خانه")
+        val intent = DeviceEvents.insert(event)
+        assertEquals(android.content.Intent.ACTION_INSERT, intent.action)
+        assertEquals("خانه", intent.getStringExtra(CalendarContract.Events.EVENT_LOCATION))
+        val begin = intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0)
+        assertEquals(75 * 60000L, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0) - begin)
+        assertThrows(IllegalArgumentException::class.java) { DeviceEvents.insert(reminder(RecurrenceType.MONTHLY_JALALI)) }
+    }
+
+    @Test fun allDayExportUsesExclusiveMidnightUtc() = runBlocking {
+        val fake = provider()
+        val event = reminder(RecurrenceType.NONE).copy(allDay = true, durationMinutes = 2880)
+        assertTrue(CalendarProviderSync.syncReminders(context, listOf(event)).isSuccess)
+        val row = fake.inserted.single()
+        assertEquals("UTC", row.getAsString(CalendarContract.Events.EVENT_TIMEZONE))
+        val start = row.getAsLong(CalendarContract.Events.DTSTART)
+        assertEquals(0L, start % 86400000L)
+        assertEquals(172800000L, row.getAsLong(CalendarContract.Events.DTEND) - start)
+    }
+
     @Test fun weeklyExportKeepsIntervalAndWeekdaysAndUsesDuration() = runBlocking {
         val provider = provider()
         assertEquals(1, CalendarProviderSync.syncReminders(context, listOf(reminder(RecurrenceType.WEEKLY))).getOrThrow())
@@ -89,7 +132,7 @@ class CalendarExportTest {
 
     @Test fun editingARecurringExportToOneOffClearsTheOldRuleInTheSameCalendar() = runBlocking {
         val provider = provider()
-        CalendarProviderSync.syncReminders(context, listOf(reminder(RecurrenceType.WEEKLY))).getOrThrow()
+        assertEquals(1, CalendarProviderSync.syncReminders(context, listOf(reminder(RecurrenceType.WEEKLY))).getOrThrow())
         provider.existingEventId = 1L
         assertEquals(1, CalendarProviderSync.syncReminders(context, listOf(reminder(RecurrenceType.NONE))).getOrThrow())
         val row = provider.updated.single()

@@ -1,46 +1,41 @@
 package com.soh3il.feature.reminder
 
-import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,11 +43,9 @@ import com.soh3il.core.designsystem.components.FarsiCard
 import com.soh3il.core.designsystem.components.FarsiSwitchRow
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.jalali.JalaliDate
-import com.soh3il.core.model.RecurrenceRule
 import com.soh3il.core.model.RecurrenceType
 import com.soh3il.core.model.Reminder
 import com.soh3il.core.model.ReminderCategory
-import com.soh3il.core.model.ShortMonthPolicy
 import com.soh3il.feature.reminder.components.CustomPreReminderDialog
 import com.soh3il.feature.reminder.components.CustomRecurrenceDialog
 import com.soh3il.feature.reminder.components.DeleteReminderDialog
@@ -60,8 +53,6 @@ import com.soh3il.feature.reminder.components.ReminderCategorySection
 import com.soh3il.feature.reminder.components.ReminderFormFields
 import com.soh3il.feature.reminder.components.ReminderPreNotificationSection
 import com.soh3il.feature.reminder.components.ReminderRecurrenceSection
-import com.soh3il.feature.reminder.components.ReminderTimeCard
-import com.soh3il.feature.reminder.components.ReminderTimePickerDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,22 +63,44 @@ fun AddReminderSheet(
     onSaveReminder: (Reminder) -> Unit,
     onDeleteReminder: ((Reminder) -> Unit)? = null,
     initialHour: Int? = null,
+    initialMinute: Int = 0,
+    initialDuration: Int = 60,
+    initialAllDay: Boolean = false,
+    occurrence: JalaliDate? = null,
+    defaultDevice: Boolean = false,
+    onDevice: ((Reminder) -> Boolean)? = null,
     isSaving: Boolean = false
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
     val context = LocalContext.current
-    var showTitleError by remember { mutableStateOf(false) }
+    var showTitleError by rememberSaveable { mutableStateOf(false) }
+    val titleFocus = remember { FocusRequester() }
+    val titleBounds = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
 
+    var device by rememberSaveable { mutableStateOf(defaultDevice && onDevice != null && existingReminder == null) }
+    var handedOff by rememberSaveable { mutableStateOf(false) }
     val draft = rememberSaveable(existingReminder?.id, initialDate, initialHour, saver = ReminderDraftState.Saver) {
         ReminderDraftState(
             initialDate,
             existingReminder,
-            initialHour = initialHour,
+            initialHour = initialHour, initialMinute = initialMinute,
+            initialDuration = initialDuration, initialAllDay = initialAllDay,
             defaultPreReminderMinutes = if (existingReminder == null) {
                 com.soh3il.core.database.preferences.UserPreferences.getDefaultReminderMinutes(context)
             } else null
         )
     }
+    if (handedOff) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { handedOff = false },
+        title = { Text("بازگشت از تقویم گوشی") },
+        text = { Text("اگر در تقویم گوشی ذخیره کردید، فرم را ببندید. در گاه‌شمار کپی دیگری ساخته نشد.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("بستن فرم") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { handedOff = false }) { Text("ادامهٔ ویرایش") } }
+    )
     with(draft) {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
@@ -96,14 +109,36 @@ fun AddReminderSheet(
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-            ) {
+            ReminderSheetLayout(saveAction = {
+                ReminderSaveButton(
+                    device = device,
+                    isEditing = existingReminder != null,
+                    eventOnly = !reminderEnabled,
+                    enabled = !isSaving && !invalidEnd && editingField.isEmpty(),
+                    onClick = {
+                        if (title.isBlank()) {
+                            showTitleError = true
+                            titleFocus.requestFocus()
+                            scope.launch {
+                                // Wait for the supporting text to be measured with the input.
+                                withFrameNanos { }
+                                titleBounds.bringIntoView()
+                            }
+                            return@ReminderSaveButton
+                        }
+                        if (device && onDevice != null) {
+                            handedOff = onDevice(buildEvent(null))
+                            return@ReminderSaveButton
+                        }
+                        if (reminderEnabled && recurrenceType == RecurrenceType.NONE &&
+                            selectedDate.toEpochMillis(if (allDay) 9 else selectedHour, if (allDay) 0 else selectedMinute) <= System.currentTimeMillis()) {
+                            Toast.makeText(context, "زمان یادآور گذشته است؛ زمان آینده انتخاب کنید یا یادآور را غیرفعال کنید.", Toast.LENGTH_LONG).show()
+                            return@ReminderSaveButton
+                        }
+                        onSaveReminder(buildEvent(existingReminder))
+                    }
+                )
+            }) {
                 // 1. Header with Close Button and Jalali Date
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -135,96 +170,100 @@ fun AddReminderSheet(
                     }
                 }
 
+                occurrence?.let {
+                    Text("نوبت ${it.format().toPersianDigits()}، تغییرات روی کل مجموعه اعمال می‌شود.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // 2. Title & Description Input Fields
                 ReminderFormFields(
+                    modifier = Modifier.focusRequester(titleFocus).bringIntoViewRequester(titleBounds),
                     title = title,
                     onTitleChange = {
                         title = it
                         if (it.isNotBlank()) showTitleError = false
                     },
-                    description = description,
-                    onDescriptionChange = { description = it },
                     titleError = showTitleError && title.isBlank()
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 3. Time Picker Card
-                ReminderTimeCard(
-                    hour = selectedHour,
-                    minute = selectedMinute,
-                    onPickTimeClick = { showTimePickerDialog = true }
+                if (existingReminder == null && onDevice != null) FarsiSwitchRow(
+                    title = if (device) "مقصد ثبت، تقویم گوشی" else "مقصد ثبت، گاه‌شمار",
+                    subtitle = if (device) "حساب، رنگ، تکرار و هشدار را در برنامهٔ مقصد بررسی کنید. مدت بدون پایان یک ساعت در نظر گرفته می‌شود." else "برای ثبت در تقویم گوشی کلید را روشن کنید.",
+                    checked = device, onCheckedChange = { device = it; handedOff = false }
                 )
+                EventFields(draft, device)
+                if (details) {
+                    // 4. Solar Recurrence Section
+                    ReminderRecurrenceSection(
+                        recurrenceType = recurrenceType,
+                        recurrenceInterval = recurrenceInterval,
+                        onRecurrenceTypeChange = { type ->
+                            recurrenceType = type
+                            recurrenceExpanded = true
+                            if (type == RecurrenceType.NONE) recurrenceInterval = 1
+                        },
+                        onCustomizeIntervalClick = {
+                            if (recurrenceType == RecurrenceType.NONE) {
+                                recurrenceType = RecurrenceType.DAILY
+                            }
+                            showCustomRecurrenceDialog = true
+                        },
+                        expanded = recurrenceExpanded,
+                        onExpandedChange = { recurrenceExpanded = !recurrenceExpanded }
+                    )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                // 4. Solar Recurrence Section
-                ReminderRecurrenceSection(
-                    recurrenceType = recurrenceType,
-                    recurrenceInterval = recurrenceInterval,
-                    onRecurrenceTypeChange = { type ->
-                        recurrenceType = type
-                        recurrenceExpanded = true
-                        if (type == RecurrenceType.NONE) recurrenceInterval = 1
-                    },
-                    onCustomizeIntervalClick = {
-                        if (recurrenceType == RecurrenceType.NONE) {
-                            recurrenceType = RecurrenceType.DAILY
-                        }
-                        showCustomRecurrenceDialog = true
-                    },
-                    expanded = recurrenceExpanded,
-                    onExpandedChange = { recurrenceExpanded = !recurrenceExpanded }
-                )
+                    if (!device) {
+                        // 5. Pre-Reminder Section
+                        ReminderPreNotificationSection(
+                            selectedPreReminderMinutes = selectedPreReminderMinutes,
+                            customPreReminder = customPreReminder,
+                            isCustomPreReminderSelected = isCustomPreReminderSelected,
+                            onPresetSelected = { mins ->
+                                isCustomPreReminderSelected = false
+                                selectedPreReminderMinutes = mins
+                            },
+                            onCustomChipSelected = {
+                                isCustomPreReminderSelected = true
+                                selectedPreReminderMinutes = null
+                            },
+                            onCustomizeClick = { showCustomPreReminderDialog = true },
+                            expanded = preReminderExpanded,
+                            onExpandedChange = { preReminderExpanded = !preReminderExpanded }
+                        )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                // 5. Pre-Reminder Section
-                ReminderPreNotificationSection(
-                    selectedPreReminderMinutes = selectedPreReminderMinutes,
-                    customPreReminder = customPreReminder,
-                    isCustomPreReminderSelected = isCustomPreReminderSelected,
-                    onPresetSelected = { mins ->
-                        isCustomPreReminderSelected = false
-                        selectedPreReminderMinutes = mins
-                    },
-                    onCustomChipSelected = {
-                        isCustomPreReminderSelected = true
-                        selectedPreReminderMinutes = null
-                    },
-                    onCustomizeClick = { showCustomPreReminderDialog = true },
-                    expanded = preReminderExpanded,
-                    onExpandedChange = { preReminderExpanded = !preReminderExpanded }
-                )
+                        // 6. Category & Color Section
+                        ReminderCategorySection(
+                            selectedColorHex = selectedColorHex,
+                            onCategorySelected = { cat ->
+                                selectedColorHex = cat.colorHex
+                            }
+                        )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                // 6. Category & Color Section
-                ReminderCategorySection(
-                    selectedColorHex = selectedColorHex,
-                    onCategorySelected = { cat ->
-                        selectedColorHex = cat.colorHex
                     }
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                FarsiCard(modifier = Modifier.fillMaxWidth()) {
+                }
+                if (!device) FarsiCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FarsiSwitchRow(
                             title = "یادآور فعال باشد",
-                            subtitle = if (!reminderEnabled && recurrenceType != RecurrenceType.NONE)
+                            subtitle = if (!reminderEnabled && duration == 0 && !allDay && recurrenceType != RecurrenceType.NONE)
                                 "تا فعال شدن یادآور، تکرارها در تقویم نمایش داده نمی‌شوند." else null,
                             checked = reminderEnabled,
                             onCheckedChange = { chooseNotification(it) },
                             enabled = !isSaving
                         )
-                        FarsiSwitchRow(
+                        if (details) FarsiSwitchRow(
                             title = "شمارش معکوس تا رویداد",
                             subtitle = "نمایش روزشمار این رویداد در تب رویدادها",
                             checked = showCountdown,
@@ -233,61 +272,6 @@ fun AddReminderSheet(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                // 7. Save CTA Button (M3 Pill shape)
-                ReminderSaveButton(
-                    isEditing = existingReminder != null,
-                    eventOnly = !reminderEnabled,
-                    enabled = !isSaving,
-                    onClick = {
-                        if (title.isBlank()) {
-                            showTitleError = true
-                            return@ReminderSaveButton
-                        }
-                        if (title.isNotBlank()) {
-                            if (reminderEnabled && recurrenceType == RecurrenceType.NONE &&
-                                selectedDate.toEpochMillis(selectedHour, selectedMinute) <= System.currentTimeMillis()) {
-                                Toast.makeText(context, "زمان یادآور گذشته است؛ زمان آینده انتخاب کنید یا یادآور را غیرفعال کنید.", Toast.LENGTH_LONG).show()
-                                return@ReminderSaveButton
-                            }
-                            val preList = preRemindersForSave(existingReminder)
-
-                            val reminder = Reminder(
-                                id = existingReminder?.id ?: 0L,
-                                title = title.trim(),
-                                description = description.trim(),
-                                jalaliYear = selectedDate.year,
-                                jalaliMonth = selectedDate.month,
-                                jalaliDay = selectedDate.day,
-                                hour = selectedHour,
-                                minute = selectedMinute,
-                                recurrence = RecurrenceRule(
-                                    type = recurrenceType,
-                                    interval = recurrenceInterval.coerceAtLeast(1),
-                                    dayOfMonth = if (recurrenceType == RecurrenceType.MONTHLY_JALALI) selectedDate.day else null,
-                                    daysOfWeek = existingReminder
-                                        ?.takeIf {
-                                            recurrenceType == RecurrenceType.WEEKLY &&
-                                                it.recurrence.type == RecurrenceType.WEEKLY
-                                        }
-                                        ?.recurrence
-                                        ?.daysOfWeek
-                                        ?: emptySet(),
-                                    weekStart = existingReminder?.recurrence?.weekStart?.takeIf { recurrenceType == RecurrenceType.WEEKLY },
-                                    shortMonthPolicy = if (recurrenceType == RecurrenceType.MONTHLY_GREGORIAN || recurrenceType == RecurrenceType.YEARLY_GREGORIAN) {
-                                        ShortMonthPolicy.SKIP_MONTH
-                                    } else existingReminder?.recurrence?.shortMonthPolicy ?: ShortMonthPolicy.SNAP_TO_LAST_DAY
-                                ),
-                                preReminders = preList,
-                                isEnabled = reminderEnabled,
-                                showCountdown = showCountdown,
-                                colorHex = selectedColorHex
-                            )
-                            onSaveReminder(reminder)
-                        }
-                    }
-                )
-
                 if (existingReminder != null && onDeleteReminder != null) {
                     Spacer(modifier = Modifier.height(10.dp))
                     ReminderDeleteButton(
@@ -295,22 +279,7 @@ fun AddReminderSheet(
                         onClick = { showDeleteConfirmDialog = true }
                     )
                 }
-
-                Spacer(modifier = Modifier.height(20.dp))
             }
-        }
-
-        // Interactive TimePicker Dialog
-        if (showTimePickerDialog) {
-            ReminderTimePickerDialog(
-                initialHour = selectedHour,
-                initialMinute = selectedMinute,
-                onDismiss = { showTimePickerDialog = false },
-                onConfirm = { h, m ->
-                    chooseTime(h, m)
-                    showTimePickerDialog = false
-                }
-            )
         }
 
         // Custom Pre-Reminder Dialog

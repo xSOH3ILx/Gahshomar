@@ -93,15 +93,26 @@ class ReminderImportTest {
                     "VALUES ('legacy', '', 1406, 1, 1, 9, 0, 'NONE|1|||SNAP_TO_LAST_DAY', '', 1, '#2563EB', 0)"
             )
             Soh3ilDatabase.MIGRATION_1_2.migrate(v1Db)
-            v1Db.query("SELECT title, showCountdown FROM reminders WHERE title = 'legacy'").use { cursor ->
+            Soh3ilDatabase.MIGRATION_2_3.migrate(v1Db)
+            v1Db.query("SELECT title, showCountdown, durationMinutes, allDay, location FROM reminders WHERE title = 'legacy'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("legacy", cursor.getString(0))
                 assertEquals(0, cursor.getInt(1))
+                assertEquals(0, cursor.getInt(2))
+                assertEquals(0, cursor.getInt(3))
+                assertEquals("", cursor.getString(4))
             }
         }
         context.deleteDatabase(dbName)
     }
 
+
+    @Test fun eventDurationsAndLocationSurviveRoomAndIcs() = runBlocking {
+        val records = listOf(45, 120).map { reminder().copy(durationMinutes = it, location = "اتاق دوم") }
+        assertEquals(2 to 2, import(records))
+        assertEquals(listOf(45, 120), db.reminderDao().getAllRemindersSync().map { it.toDomain().durationMinutes }.sorted())
+        assertTrue(db.reminderDao().getAllRemindersSync().all { it.location == "اتاق دوم" })
+    }
 
     @Test fun countdownRoundTripAndLegacyDuplicates() = runBlocking {
         val r = reminder().copy(showCountdown = true)
@@ -116,4 +127,22 @@ class ReminderImportTest {
         assertTrue(years.containsAll(listOf(1390,1404,1405,1406,1407)))
     }
 
+
+    @Test fun changingAndRemovingSilentEventsRequestsWidgetRefresh() = runBlocking {
+        UserPreferences.setPersistentNotificationEnabled(context, false)
+        val app = shadowOf(context)
+        fun refreshCount() = app.broadcastIntents.count {
+            it.action == com.soh3il.calendar.widget.WidgetUpdates.ACTION_REFRESH
+        }
+        val count = refreshCount()
+        ReminderMutations.save(context, db, reminder().copy(durationMinutes = 75, isEnabled = false))
+        val data = db.reminderDao().getAllRemindersSync().single().toDomain()
+        assertTrue(refreshCount() > count)
+        val saved = refreshCount()
+        ReminderMutations.save(context, db, data.copy(title = "ویرایش"))
+        assertTrue(refreshCount() > saved)
+        val edited = refreshCount()
+        ReminderMutations.delete(context, db, data)
+        assertTrue(refreshCount() > edited)
+    }
 }

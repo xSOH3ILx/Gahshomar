@@ -1,6 +1,7 @@
 package com.soh3il.feature.calendar.components
 
 import androidx.core.graphics.toColorInt
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,8 @@ fun CalendarSearchBar(
     onQueryChange: (String) -> Unit,
     selectedCategoryColor: String?,
     onCategorySelected: (String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    chipScroll: ScrollState = rememberScrollState()
 ) {
     Column(
         modifier = modifier
@@ -100,7 +102,7 @@ fun CalendarSearchBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(chipScroll),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

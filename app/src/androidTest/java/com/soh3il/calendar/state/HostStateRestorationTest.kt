@@ -1,7 +1,7 @@
 package com.soh3il.calendar.state
 
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,6 +18,7 @@ class HostStateRestorationTest {
     @Test fun displayedMonthSurvivesActivityRecreation() {
         val date = JalaliDate.now().plusMonths(1)
         val title = "${date.monthNameFa} ${date.year.toPersianDigits()}"
+        compose.onNodeWithText("ماهانه").performClick()
         compose.onNodeWithContentDescription("ماه بعد").performClick()
         compose.onNodeWithText(title).assertExists()
         compose.activityRule.scenario.recreate()
@@ -35,6 +36,7 @@ class HostStateRestorationTest {
     }
 
     @Test fun openReminderAndDraftSurviveActivityRecreation() {
+        compose.onNodeWithText("ماهانه").performClick()
         compose.onNodeWithContentDescription("افزودن یادآور").performClick()
         compose.onNodeWithText("عنوان یادآور").performTextInput("آزمون بازسازی صفحه")
         compose.activityRule.scenario.recreate()

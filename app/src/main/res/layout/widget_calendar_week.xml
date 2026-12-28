@@ -132,5 +132,14 @@
                 <TextView android:id="@+id/week_cell_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@android:color/transparent" android:textSize="0sp" />
             </LinearLayout>
         </FrameLayout>
+
+        <TextView
+            android:id="@+id/week_next_event"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical|start"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

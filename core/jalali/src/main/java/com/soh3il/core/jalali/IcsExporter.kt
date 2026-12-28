@@ -64,8 +64,19 @@ object IcsExporter {
             sb.append(foldLine("UID:soh3il-${rem.id}-${rem.jalaliYear}${rem.jalaliMonth}${rem.jalaliDay}@soh3il.app"))
             sb.append("\r\n")
             sb.append("DTSTAMP:$nowStr\r\n")
-            sb.append(foldLine("DTSTART;TZID=${zoneId.id}:$dtStart"))
-            sb.append("\r\n")
+            if (rem.allDay) {
+                val end = gDate.plusDays((rem.durationMinutes / 1440).coerceAtLeast(1).toLong())
+                sb.append("DTSTART;VALUE=DATE:${dtStart.take(8)}\r\n")
+                sb.append("DTEND;VALUE=DATE:${end.format(DateTimeFormatter.BASIC_ISO_DATE)}\r\n")
+            } else {
+                sb.append(foldLine("DTSTART;TZID=${zoneId.id}:$dtStart")).append("\r\n")
+                if (rem.durationMinutes > 0) {
+                    val end = gDate.atTime(rem.hour, rem.minute).plusMinutes(rem.durationMinutes.toLong())
+                    val stamp = end.format(DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT))
+                    sb.append(foldLine("DTEND;TZID=${zoneId.id}:$stamp")).append("\r\n")
+                }
+            }
+            if (rem.location.isNotBlank()) sb.append(foldLine("LOCATION:${escapeIcs(rem.location)}")).append("\r\n")
             sb.append(foldLine("SUMMARY:${escapeIcs(rem.title)}"))
             sb.append("\r\n")
             if (rem.description.isNotBlank()) {

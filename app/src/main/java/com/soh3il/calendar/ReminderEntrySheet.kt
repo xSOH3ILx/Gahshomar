@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.soh3il.core.database.Soh3ilDatabase
 import com.soh3il.core.jalali.JalaliDate
+import com.soh3il.core.jalali.visibleOn
 import com.soh3il.core.model.Reminder
 import com.soh3il.feature.reminder.AddReminderSheet
 import kotlinx.coroutines.CancellationException
@@ -21,8 +22,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ReminderEntrySheet(
-    selectedDate: JalaliDate,
-    slotHour: Int?,
+    target: EditorTarget,
     existingReminder: Reminder?,
     context: Context,
     db: Soh3ilDatabase,
@@ -33,7 +33,7 @@ internal fun ReminderEntrySheet(
     var saving by remember { mutableStateOf(false) }
     val initialDate = existingReminder?.let {
         JalaliDate(it.jalaliYear, it.jalaliMonth, it.jalaliDay)
-    } ?: selectedDate
+    } ?: JalaliDate.fromJdn(target.date)
 
     fun showRetry(message: String, retry: () -> Unit) {
         coroutineScope.launch {
@@ -80,12 +80,32 @@ internal fun ReminderEntrySheet(
         }
     }
 
+    val devices = com.soh3il.calendar.integrations.DeviceEvents
     AddReminderSheet(
         initialDate = initialDate,
-        initialHour = slotHour,
+        occurrence = JalaliDate.fromJdn(target.date).takeIf {
+            existingReminder != null && existingReminder.recurrence.type != com.soh3il.core.model.RecurrenceType.NONE &&
+                existingReminder.visibleOn(it)
+        },
+        initialHour = target.start?.div(60), initialMinute = target.start?.rem(60) ?: 0,
+        initialDuration = target.duration, initialAllDay = target.allDay,
         existingReminder = existingReminder,
         onDismiss = onDismiss,
         onSaveReminder = { saveReminder(it) },
+        defaultDevice = devices.prefs(context).getBoolean("defaultDevice", false),
+        onDevice = { event ->
+            try {
+                context.startActivity(devices.insert(event))
+                true
+            } catch (e: IllegalArgumentException) {
+                android.widget.Toast.makeText(context, e.message ?: "قاعده پشتیبانی نمی‌شود", android.widget.Toast.LENGTH_LONG).show()
+                false
+            } catch (_: RuntimeException) {
+                android.widget.Toast.makeText(context, "تقویم گوشی باز نشد. پیش‌نویس برای ثبت محلی حفظ شد.",
+                    android.widget.Toast.LENGTH_LONG).show()
+                false
+            }
+        },
         isSaving = saving,
         onDeleteReminder = { deleteReminder(it) },
     )

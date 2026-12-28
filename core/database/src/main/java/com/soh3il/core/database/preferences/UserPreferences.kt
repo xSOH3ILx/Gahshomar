@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.core.content.edit
 import android.content.SharedPreferences
 import com.soh3il.core.model.AppTheme
+import com.soh3il.core.model.CalendarMode
 
 object UserPreferences {
     private const val PREFS_NAME = "soh3il_user_preferences"
+    private const val KEY_CALENDAR_MODE = "pref_calendar_mode"
     private const val KEY_THEME = "pref_theme"
     private const val KEY_AMOLED = "pref_amoled"
     private const val KEY_NOTIFICATION_SOUND_URI = "pref_sound_uri"
@@ -23,6 +25,17 @@ object UserPreferences {
 
     private fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun getCalendarMode(context: Context): CalendarMode {
+        val name = getPrefs(context).getString(KEY_CALENDAR_MODE, null)
+        return CalendarMode.entries.firstOrNull { it.name == name } ?: CalendarMode.MONTH
+    }
+
+    fun setCalendarMode(context: Context, mode: CalendarMode): Boolean {
+        if (getCalendarMode(context) == mode) return false
+        getPrefs(context).edit { putString(KEY_CALENDAR_MODE, mode.name) }
+        return true
     }
 
     fun getTheme(context: Context): AppTheme {

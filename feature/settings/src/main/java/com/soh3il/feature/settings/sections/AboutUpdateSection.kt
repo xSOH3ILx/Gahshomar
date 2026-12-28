@@ -57,6 +57,12 @@ fun AboutUpdateSection(
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateCheckMessage by remember { mutableStateOf<String?>(null) }
 
+    fun openPage(url: String) {
+        if (!UpdateChecker.openReleasePage(context, url)) {
+            updateCheckMessage = "باز کردن صفحه ممکن نشد. دسترسی به مرورگر را بررسی کنید."
+        }
+    }
+
     SettingsSectionHeader(
         title = "درباره برنامه",
         subtitle = "معرفی گاه‌شمار خورشیدی، توسعه‌دهنده و بررسی به‌روزرسانی",
@@ -199,7 +205,7 @@ fun AboutUpdateSection(
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedButton(
-                onClick = { UpdateChecker.openReleasePage(context, OFFICIAL_REPO_URL) },
+                onClick = { openPage(OFFICIAL_REPO_URL) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium
             ) {
@@ -256,7 +262,7 @@ fun AboutUpdateSection(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(
-                        onClick = { UpdateChecker.openReleasePage(context, info.releaseHtmlUrl) },
+                        onClick = { openPage(info.releaseHtmlUrl) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(

@@ -98,9 +98,9 @@ class AlarmIdentityTest {
             item.copy(id = id).let { JalaliDate(it.jalaliYear, it.jalaliMonth, it.jalaliDay).toEpochMillis(it.hour) }, legacy)
         MidnightReceiver.refreshNow(context, Intent.ACTION_MY_PACKAGE_REPLACED)
         val reminderAlarms = alarms.scheduledAlarms.filter {
-            shadowOf(it.operation).savedIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER
+            it.broadcastIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER
         }
         assertEquals(1, reminderAlarms.size)
-        assertNotNull(shadowOf(reminderAlarms.single().operation).savedIntent.data)
+        assertNotNull(reminderAlarms.single().broadcastIntent.data)
     }
 }

@@ -24,7 +24,10 @@ data class ReminderEntity(
     @ColumnInfo(defaultValue = "0")
     val showCountdown: Boolean = false,
     val colorHex: String = "#2563EB",
-    val nextTriggerEpochMillis: Long = 0L
+    val nextTriggerEpochMillis: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val durationMinutes: Int = 0,
+    @ColumnInfo(defaultValue = "0") val allDay: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val location: String = ""
 ) {
     fun toDomain(): Reminder = Reminder(
         id = id,
@@ -40,6 +43,7 @@ data class ReminderEntity(
         isEnabled = isEnabled,
         showCountdown = showCountdown,
         colorHex = colorHex,
+        durationMinutes = durationMinutes, allDay = allDay, location = location,
         nextTriggerEpochMillis = nextTriggerEpochMillis
     )
 
@@ -58,6 +62,7 @@ data class ReminderEntity(
             isEnabled = domain.isEnabled,
             showCountdown = domain.showCountdown,
             colorHex = domain.colorHex,
+            durationMinutes = domain.durationMinutes, allDay = domain.allDay, location = domain.location,
             nextTriggerEpochMillis = domain.nextTriggerEpochMillis
         )
     }

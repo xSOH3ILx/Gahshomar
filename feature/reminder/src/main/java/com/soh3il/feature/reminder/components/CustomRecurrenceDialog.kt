@@ -8,14 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,11 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.soh3il.core.designsystem.utils.PersianDigitVisualTransformation
-import com.soh3il.core.designsystem.utils.toEnglishDigits
+import com.soh3il.core.designsystem.components.FarsiNumberField
 import com.soh3il.core.designsystem.utils.toIntStandardOrNull
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.jalali.JalaliDate
@@ -44,9 +41,9 @@ fun CustomRecurrenceDialog(
     onDismiss: () -> Unit,
     onConfirm: (interval: Int) -> Unit
 ) {
-    var intervalInput by remember { mutableStateOf(initialInterval.toString()) }
-    var showError by remember { mutableStateOf(false) }
-    val parsedInterval = intervalInput.toIntStandardOrNull()
+    val intervalInput = rememberTextFieldState(initialInterval.toString())
+    var showError by remember(intervalInput.text) { mutableStateOf(false) }
+    val parsedInterval = intervalInput.text.toString().toIntStandardOrNull()
     val isInvalid = parsedInterval == null || parsedInterval <= 0
     val unitLabel = when (recurrenceType) {
         RecurrenceType.DAILY -> "روز"
@@ -93,7 +90,7 @@ fun CustomRecurrenceDialog(
                     if (isInvalid) {
                         showError = true
                     } else {
-                        onConfirm(parsedInterval!!)
+                        onConfirm(parsedInterval)
                     }
                 }
             ) {
@@ -128,11 +125,11 @@ fun CustomRecurrenceDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         presetIntervals.forEach { (presetVal, presetName) ->
-                            val isChosen = intervalInput == presetVal.toString()
+                            val isChosen = parsedInterval == presetVal
                             FilterChip(
                                 selected = isChosen,
                                 onClick = {
-                                    intervalInput = presetVal.toString()
+                                    intervalInput.setTextAndPlaceCursorAtEnd(presetVal.toString())
                                     showError = false
                                 },
                                 label = {
@@ -154,30 +151,19 @@ fun CustomRecurrenceDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = intervalInput,
-                    onValueChange = { input ->
-                        val standard = input.toEnglishDigits()
-                        if (standard.all { it.isDigit() } && standard.length <= 3) {
-                            intervalInput = standard
-                            showError = false
-                        }
-                    },
-                    visualTransformation = PersianDigitVisualTransformation(),
-                    label = { Text("عدد بازه دلخواه (به $unitLabel)") },
+                FarsiNumberField(
+                    state = intervalInput,
+                    label = "عدد بازه دلخواه (به $unitLabel)",
+                    maxDigits = 3,
                     isError = showError && isInvalid,
-                    supportingText = if (showError && isInvalid) {
-                        { Text("عدد معتبر بزرگ‌تر از صفر وارد کنید") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    hint = if (showError && isInvalid) "عدد معتبر بزرگ‌تر از صفر وارد کنید" else null,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                     shape = MaterialTheme.shapes.medium
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                val valInt = intervalInput.toIntStandardOrNull() ?: 1
+                val valInt = parsedInterval ?: 1
                 val previewDetail = when (recurrenceType) {
                     RecurrenceType.MONTHLY_JALALI -> "هر ${valInt.toPersianDigits()} ماه خورشیدی در تاریخ ${initialDate.day.toPersianDigits()} هر ماه"
                     RecurrenceType.DAILY -> "هر ${valInt.toPersianDigits()} روز یکبار"

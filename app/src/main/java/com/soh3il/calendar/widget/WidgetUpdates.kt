@@ -106,11 +106,14 @@ object WidgetUpdates {
                 throw error
             }
             val data = WidgetSnapshot(System.currentTimeMillis(), reminders.toList())
+            val sources = WidgetSources(context, data)
             lastSnapshot = data
             installed.forEach { (kind, ids) ->
                 ids.forEach { id ->
                     try {
-                        manager.updateAppWidget(id, WidgetRenderer.responsive(context, kind, id, data))
+                        val options = WidgetOptionsStore.read(context, id)
+                        manager.updateAppWidget(id, WidgetRenderer.responsive(context, kind, id,
+                            sources.snapshot(kind, options), options))
                         if (kind == WidgetKind.AGENDA && android.os.Build.VERSION.SDK_INT < 31) {
                             @Suppress("DEPRECATION")
                             manager.notifyAppWidgetViewDataChanged(id, com.soh3il.calendar.R.id.agenda_list)
@@ -133,5 +136,5 @@ object WidgetUpdates {
     }
 
     private suspend fun read(context: Context): List<Reminder> =
-        Soh3ilDatabase.getInstance(context).reminderDao().getAllActiveRemindersSync().map { it.toDomain() }
+        Soh3ilDatabase.getInstance(context).reminderDao().getAllRemindersSync().map { it.toDomain() }
 }

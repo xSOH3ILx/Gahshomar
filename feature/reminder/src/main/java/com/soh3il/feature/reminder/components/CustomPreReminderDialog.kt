@@ -7,12 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,11 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.soh3il.core.designsystem.utils.PersianDigitVisualTransformation
-import com.soh3il.core.designsystem.utils.toEnglishDigits
+import com.soh3il.core.designsystem.components.FarsiNumberField
 import com.soh3il.core.designsystem.utils.toIntStandardOrNull
 import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.core.model.PreReminder
@@ -38,10 +34,10 @@ fun CustomPreReminderDialog(
     onDismiss: () -> Unit,
     onConfirm: (PreReminder) -> Unit
 ) {
-    var amountText by remember { mutableStateOf(initialPreReminder?.value?.toString() ?: "2") }
+    val amountText = rememberTextFieldState(initialPreReminder?.value?.toString() ?: "2")
     var selectedUnit by remember { mutableStateOf(initialPreReminder?.unit ?: PreReminderUnit.DAYS) }
-    var showError by remember { mutableStateOf(false) }
-    val parsedAmount = amountText.toIntStandardOrNull()
+    var showError by remember(amountText.text) { mutableStateOf(false) }
+    val parsedAmount = amountText.text.toString().toIntStandardOrNull()
     val isInvalid = parsedAmount == null || parsedAmount <= 0
 
     AlertDialog(
@@ -52,7 +48,7 @@ fun CustomPreReminderDialog(
                     if (isInvalid) {
                         showError = true
                     } else {
-                        onConfirm(PreReminder(parsedAmount!!, selectedUnit))
+                        onConfirm(PreReminder(parsedAmount, selectedUnit))
                     }
                 }
             ) {
@@ -81,24 +77,13 @@ fun CustomPreReminderDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { input ->
-                        val standard = input.toEnglishDigits()
-                        if (standard.all { it.isDigit() } && standard.length <= 4) {
-                            amountText = standard
-                            showError = false
-                        }
-                    },
-                    visualTransformation = PersianDigitVisualTransformation(),
-                    label = { Text("مقدار زمان") },
+                FarsiNumberField(
+                    state = amountText,
+                    label = "مقدار زمان",
+                    maxDigits = 4,
                     isError = showError && isInvalid,
-                    supportingText = if (showError && isInvalid) {
-                        { Text("عدد معتبر بزرگ‌تر از صفر وارد کنید") }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    hint = if (showError && isInvalid) "عدد معتبر بزرگ‌تر از صفر وارد کنید" else null,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                     shape = MaterialTheme.shapes.medium
                 )
 

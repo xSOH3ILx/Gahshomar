@@ -53,6 +53,7 @@ internal object ReminderMutations {
             reminder.preReminders.map { it.toMinutes() }.distinct().sorted()
 
     suspend fun save(context: Context, db: Soh3ilDatabase, reminder: Reminder) {
+        require(reminder.device == null && reminder.id >= 0)
         if (reminder.isEnabled && reminder.recurrence.type != RecurrenceType.NONE) {
             requireNotNull(JalaliRecurrenceEngine.calculateNextTrigger(reminder)) { "قاعدهٔ تکرار معتبر نیست" }
         }

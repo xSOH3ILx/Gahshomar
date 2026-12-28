@@ -24,8 +24,6 @@ import androidx.compose.ui.unit.dp
 fun ReminderFormFields(
     title: String,
     onTitleChange: (String) -> Unit,
-    description: String,
-    onDescriptionChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     titleError: Boolean = false
 ) {
@@ -49,7 +47,12 @@ fun ReminderFormFields(
             )
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+fun ReminderDescription(description: String, onDescriptionChange: (String) -> Unit) {
+    Column {
 
         OutlinedTextField(
             value = description,

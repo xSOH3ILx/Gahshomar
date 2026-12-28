@@ -1,7 +1,6 @@
 package com.soh3il.calendar
 
 import android.app.Application
-import android.content.ComponentCallbacks
 import android.content.res.Configuration
 import com.soh3il.calendar.widget.CalendarAppWidgetProvider
 import com.soh3il.core.database.preferences.UserPreferences
@@ -18,6 +17,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class Soh3ilApp : Application() {
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        CalendarAppWidgetProvider.requestUpdate(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         CalendarTimeZone.current = CalendarTimeZone.resolvePreference(UserPreferences.getCalendarZone(this))
@@ -26,13 +30,6 @@ class Soh3ilApp : Application() {
         com.soh3il.core.scheduler.PersistentNotificationHelper.updateNotification(this)
         NotificationHelper.createNotificationChannel(this)
         LiveIconHelper.validateAndHealLauncherAliases(this)
-        registerComponentCallbacks(object : ComponentCallbacks {
-            override fun onConfigurationChanged(newConfig: Configuration) {
-                CalendarAppWidgetProvider.requestUpdate(this@Soh3ilApp)
-            }
-
-            override fun onLowMemory() = Unit
-        })
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val migrated = withTimeoutOrNull(8_500L) { AlarmMigration.migrate(this@Soh3ilApp) }

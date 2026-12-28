@@ -64,7 +64,9 @@ class AlarmLifecycleTest {
 
     private fun requestSnooze(): Intent {
         deliver(shadowOf(manager.activeNotifications.single { it.notification.extras.getString("android.title") == "fixture" }.notification.actions[1].actionIntent).savedIntent)
-        return shadowOf(alarms.scheduledAlarms.single { shadowOf(it.operation).savedIntent.getBooleanExtra(AlarmScheduler.EXTRA_IS_SNOOZE, false) }.operation).savedIntent
+        return alarms.scheduledAlarms.single {
+            it.broadcastIntent.getBooleanExtra(AlarmScheduler.EXTRA_IS_SNOOZE, false)
+        }.broadcastIntent
     }
 
     @Test fun oneOffSnoozeStillPostsAfterTheOriginalWasCompleted() = runBlocking {
@@ -101,7 +103,7 @@ class AlarmLifecycleTest {
         val trigger = System.currentTimeMillis() + 600_000
         (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).setExact(AlarmManager.RTC_WAKEUP, trigger, legacy)
         AlarmMigration.migrate(context)
-        assertEquals(trigger, alarms.scheduledAlarms.single().triggerAtTime)
+        assertEquals(trigger, alarms.scheduledAlarms.single().triggerAtMs)
         SystemClock.setCurrentTimeMillis(trigger + 1)
         deliver(legacyIntent)
         assertTrue(manager.activeNotifications.any { it.notification.extras.getString("android.title") == "fixture" })
@@ -109,11 +111,11 @@ class AlarmLifecycleTest {
     @Test fun snoozeIsRestoredAfterSystemAlarmsAreCleared() = runBlocking {
         AlarmScheduler.scheduleSnooze(context, id)
         val scheduled = alarms.scheduledAlarms.single()
-        val original = scheduled.triggerAtTime
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(scheduled.operation!!)
+        val original = scheduled.triggerAtMs
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(scheduled.broadcast)
         assertTrue(alarms.scheduledAlarms.isEmpty())
         AlarmScheduler.restoreSnoozes(context)
-        assertEquals(original, alarms.scheduledAlarms.single().triggerAtTime)
+        assertEquals(original, alarms.scheduledAlarms.single().triggerAtMs)
     }
 
     @Test fun blockedOneOffIsRetriedWhenPermissionReturns() = runBlocking {
@@ -122,14 +124,14 @@ class AlarmLifecycleTest {
         AlarmScheduler.scheduleReminder(context, updated.toDomain())
         SystemClock.setCurrentTimeMillis(JalaliDate(1405, 8, 24).toEpochMillis(10) + 1_000)
         shadowOf(context).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        val originalAlarm = alarms.scheduledAlarms.single { shadowOf(it.operation).savedIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && shadowOf(it.operation).savedIntent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id }
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(originalAlarm.operation!!)
+        val originalAlarm = alarms.scheduledAlarms.single { it.broadcastIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && it.broadcastIntent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id }
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(originalAlarm.broadcast)
         deliver(mainAlarm())
         assertTrue(db.reminderDao().getReminderById(id)!!.isEnabled)
         shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         AlarmScheduler.recoverMissed(context)
-        val recovered = alarms.scheduledAlarms.single { shadowOf(it.operation).savedIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && shadowOf(it.operation).savedIntent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id }
-        assertTrue(recovered.triggerAtTime > System.currentTimeMillis())
+        val recovered = alarms.scheduledAlarms.single { it.broadcastIntent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && it.broadcastIntent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id }
+        assertTrue(recovered.triggerAtMs > System.currentTimeMillis())
     }
 
     @Test fun blockedRecurringOccurrenceIsRetriedOnlyOnceThenSchedulesTheFuture() = runBlocking {
@@ -138,29 +140,29 @@ class AlarmLifecycleTest {
         db.reminderDao().updateReminder(entity)
         AlarmScheduler.scheduleReminder(context, entity.toDomain())
         fun mainAlarms() = alarms.scheduledAlarms.filter {
-            val intent = shadowOf(it.operation).savedIntent
+            val intent = it.broadcastIntent
             intent.action == AlarmScheduler.ACTION_ALARM_TRIGGER &&
                 intent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id &&
                 !intent.getBooleanExtra(AlarmScheduler.EXTRA_IS_PRE_REMINDER, false)
         }
         SystemClock.setCurrentTimeMillis(JalaliDate(1405, 8, 24).toEpochMillis(10) + 1_000)
         val original = mainAlarms().single()
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(original.operation!!)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(original.broadcast)
         shadowOf(context).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         deliver(mainAlarm())
         assertTrue(mainAlarms().isEmpty())
         shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         AlarmScheduler.recoverMissed(context)
         val retry = mainAlarms().single()
-        assertEquals(System.currentTimeMillis() + 1_000, retry.triggerAtTime)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(retry.operation!!)
-        SystemClock.setCurrentTimeMillis(retry.triggerAtTime + 1)
-        deliver(shadowOf(retry.operation).savedIntent)
+        assertEquals(System.currentTimeMillis() + 1_000, retry.triggerAtMs)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(retry.broadcast)
+        SystemClock.setCurrentTimeMillis(retry.triggerAtMs + 1)
+        deliver(retry.broadcastIntent)
         assertTrue(manager.activeNotifications.any { it.notification.extras.getString("android.title") == "fixture" })
-        val next = mainAlarms().single().triggerAtTime
+        val next = mainAlarms().single().triggerAtMs
         assertEquals(JalaliDate(1405, 8, 25).toEpochMillis(10), next)
         AlarmScheduler.recoverMissed(context)
-        assertEquals(next, mainAlarms().single().triggerAtTime)
+        assertEquals(next, mainAlarms().single().triggerAtMs)
     }
 
     @Test fun bootCoalescesSeveralMissedRecurringOccurrences() = runBlocking {
@@ -171,18 +173,18 @@ class AlarmLifecycleTest {
         SystemClock.setCurrentTimeMillis(JalaliDate(1405, 8, 27).toEpochMillis(11))
         com.soh3il.core.scheduler.MidnightReceiver.refreshNow(context, Intent.ACTION_BOOT_COMPLETED) { listOf(entity.toDomain()) }
         val recovered = alarms.scheduledAlarms.single {
-            val intent = shadowOf(it.operation).savedIntent
+            val intent = it.broadcastIntent
             intent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && intent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id
         }
-        assertEquals(System.currentTimeMillis() + 1_000, recovered.triggerAtTime)
-        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(recovered.operation!!)
-        SystemClock.setCurrentTimeMillis(recovered.triggerAtTime + 1)
-        deliver(shadowOf(recovered.operation).savedIntent)
+        assertEquals(System.currentTimeMillis() + 1_000, recovered.triggerAtMs)
+        (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(recovered.broadcast)
+        SystemClock.setCurrentTimeMillis(recovered.triggerAtMs + 1)
+        deliver(recovered.broadcastIntent)
         val next = alarms.scheduledAlarms.single {
-            val intent = shadowOf(it.operation).savedIntent
+            val intent = it.broadcastIntent
             intent.action == AlarmScheduler.ACTION_ALARM_TRIGGER && intent.getLongExtra(AlarmScheduler.EXTRA_REMINDER_ID, -1L) == id
         }
-        assertEquals(JalaliDate(1405, 8, 28).toEpochMillis(10), next.triggerAtTime)
+        assertEquals(JalaliDate(1405, 8, 28).toEpochMillis(10), next.triggerAtMs)
     }
 
 }

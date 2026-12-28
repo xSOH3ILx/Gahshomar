@@ -2,11 +2,8 @@ package com.soh3il.feature.calendar.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,8 +24,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.soh3il.core.designsystem.theme.FarsiHolidayRed
 import com.soh3il.core.designsystem.utils.toPersianDigits
 
@@ -44,17 +40,28 @@ fun DayCell(
     hasReminder: Boolean,
     monthName: String = "",
     eventsCount: Int = 0,
-    cellHeight: androidx.compose.ui.unit.Dp? = null,
+    cellHeight: Dp? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val cellBackground = when {
         // Selected holidays stay red, never blue, per the product color contract.
         isSelected && isHoliday -> FarsiHolidayRed
-        isSelected && isToday -> MaterialTheme.colorScheme.primary
-        isSelected -> MaterialTheme.colorScheme.secondaryContainer
-        isToday -> MaterialTheme.colorScheme.surfaceContainerHigh
-        isHoliday -> MaterialTheme.colorScheme.errorContainer
+        isSelected && isToday -> colors.primary
+        isSelected -> colors.secondaryContainer
+        isHoliday -> colors.errorContainer
+        isToday -> colors.surfaceContainerHigh
         else -> Color.Transparent
+    }
+
+    val dayColor = when {
+        isSelected && isHoliday -> Color.White
+        isSelected && isToday -> colors.onPrimary
+        isSelected -> colors.onSecondaryContainer
+        isHoliday -> colors.onErrorContainer
+        isToday -> colors.primary
+        else -> colors.onSurface
     }
 
     val accessibilityDesc = buildString {
@@ -71,6 +78,10 @@ fun DayCell(
     }
 
     val shape = MaterialTheme.shapes.medium
+    // A zero-width Compose border still draws a hairline. Only today needs an outline.
+    val outline = if (isToday && !isSelected) {
+        Modifier.border(1.5.dp, colors.primary, shape)
+    } else Modifier
     val cellSizeModifier = if (cellHeight != null) {
         Modifier
             .fillMaxWidth()
@@ -82,7 +93,7 @@ fun DayCell(
     }
     Box(
         modifier = cellSizeModifier
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "ثبت رویداد تمام‌روز")
             .semantics(mergeDescendants = true) {
                 contentDescription = accessibilityDesc
                 role = Role.Button
@@ -91,47 +102,23 @@ fun DayCell(
             .padding(3.dp)
             .clip(shape)
             .background(cellBackground)
-            .border(
-                width = if (isToday && !isSelected) 1.5.dp else 0.dp,
-                color = if (isHoliday) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                shape = shape
-            ),
+            .then(outline),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = dayNumber.toPersianDigits(),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
-                color = when {
-                    // [LOCKED RULE] Selected holidays keep the red fill with white text.
-                    isSelected && isHoliday -> Color.White
-                    isSelected && isToday -> MaterialTheme.colorScheme.onPrimary
-                    isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
-                    isToday && !isHoliday -> MaterialTheme.colorScheme.primary
-                    isHoliday -> MaterialTheme.colorScheme.onErrorContainer
-                    else -> MaterialTheme.colorScheme.onBackground
-                }
+        // Keep every date on the same baseline, including days with an event dot.
+        Text(
+            text = dayNumber.toPersianDigits(),
+            modifier = Modifier.padding(bottom = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+            color = dayColor
+        )
+        if (hasReminder) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(6.dp)
+                    .background(if (isSelected || isHoliday) dayColor else colors.primary, CircleShape)
             )
-            if (hasReminder) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isSelected && isHoliday) Color.White
-                            else if (isSelected && isToday) MaterialTheme.colorScheme.onPrimary
-                            else if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                            else if (isHoliday) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.primary
-                        )
-                )
-            }
         }
     }
 }

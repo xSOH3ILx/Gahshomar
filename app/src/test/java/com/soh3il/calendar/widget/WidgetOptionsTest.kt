@@ -14,7 +14,8 @@ import org.robolectric.annotation.Config
 class WidgetOptionsTest {
     @Test fun settingsBelongToEachInstanceAndSurviveStoreReads() {
         val context = RuntimeEnvironment.getApplication()
-        val first = WidgetOptions(theme = WidgetTheme.LIGHT, hideTitles = true, textScale = 1.2f)
+        val first = WidgetOptions(theme = WidgetTheme.LIGHT, hideTitles = true, textScale = 1.2f,
+            agendaDays = 14, includeDevice = true, weekNumbers = true, simpleMonth = true)
         val second = WidgetOptions(theme = WidgetTheme.DARK, opacity = .5f)
         WidgetOptionsStore.save(context, 101, first)
         WidgetOptionsStore.save(context, 102, second)

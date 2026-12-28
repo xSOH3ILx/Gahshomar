@@ -1,6 +1,7 @@
 package com.soh3il.calendar.rollover
 
 import android.app.AlarmManager
+import com.soh3il.calendar.alarms.broadcastIntent
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Context
@@ -35,6 +36,11 @@ import org.junit.Assert.fail
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class, instrumentedPackages = ["com.soh3il"])
 class DateRolloverTest {
+    private fun registeredReceivers(app: Application, signal: Intent) =
+        shadowOf(app).registeredReceivers.filter { it.intentFilter.matchAction(signal.action) }
+            .map { it.broadcastReceiver }
+
+
     @Test fun midnightAlarmUsesTheSameTehranDayAsTheDisplayedDate() {
         val previous = TimeZone.getDefault()
         val previousZone = CalendarTimeZone.current
@@ -44,8 +50,8 @@ class DateRolloverTest {
             SystemClock.setCurrentTimeMillis(Instant.parse("2026-11-15T19:00:00Z").toEpochMilli())
             val context = RuntimeEnvironment.getApplication()
             MidnightScheduler.scheduleMidnightAlarm(context)
-            val alarm = requireNotNull(shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).nextScheduledAlarm)
-            assertEquals(Instant.parse("2026-11-15T20:30:05Z").toEpochMilli(), alarm.triggerAtTime)
+            val alarm = requireNotNull(shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).peekNextScheduledAlarm())
+            assertEquals(Instant.parse("2026-11-15T20:30:05Z").toEpochMilli(), alarm.triggerAtMs)
         } finally {
             CalendarTimeZone.current = previousZone
             TimeZone.setDefault(previous)
@@ -89,7 +95,7 @@ class DateRolloverTest {
             assertEquals(com.soh3il.core.designsystem.R.drawable.ic_stat_day_1, notification.smallIcon.resId)
             val alarms = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).scheduledAlarms
             val nextTick = JalaliDate(1406, 1, 2).toEpochMillis(0, 0, 5)
-            assertTrue("Expected next tick $nextTick, scheduled ${alarms.map { it.triggerAtTime }}", alarms.any { it.triggerAtTime == nextTick })
+            assertTrue("Expected next tick $nextTick, scheduled ${alarms.map { it.triggerAtMs }}", alarms.any { it.triggerAtMs == nextTick })
         }
     }
 
@@ -110,7 +116,7 @@ class DateRolloverTest {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(2001)
         val signal = Intent(Intent.ACTION_USER_PRESENT)
-        val receivers = shadowOf(context).getReceiversForIntent(signal)
+        val receivers = registeredReceivers(context, signal)
         assertTrue(receivers.isNotEmpty())
         receivers.forEach { it.onReceive(context, signal) }
         val deadline = System.nanoTime() + 2_000_000_000L
@@ -236,8 +242,8 @@ class DateRolloverTest {
         PersistentNotificationHelper.updateNotification(context, emptyList())
 
         val alarms = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
-        fun sweepAlarms() = alarms.scheduledAlarms.mapNotNull { it.operation }.filter {
-            shadowOf(it).savedIntent.action == MidnightReceiver.ACTION_NOTIFICATION_SWEEP
+        fun sweepAlarms() = alarms.scheduledAlarms.filter {
+            it.broadcastIntent.action == MidnightReceiver.ACTION_NOTIFICATION_SWEEP
         }
         assertTrue(sweepAlarms().isNotEmpty())
 
@@ -283,7 +289,7 @@ class DateRolloverTest {
         ).forEach { action ->
             manager.cancel(PersistentNotificationHelper.NOTIFICATION_ID)
             val signal = Intent(action)
-            shadowOf(context).getReceiversForIntent(signal).forEach { it.onReceive(context, signal) }
+            registeredReceivers(context, signal).forEach { it.onReceive(context, signal) }
             val deadline = System.nanoTime() + 2_000_000_000L
             while (manager.activeNotifications.none { it.id == PersistentNotificationHelper.NOTIFICATION_ID } && System.nanoTime() < deadline) {
                 Thread.sleep(10)
@@ -305,9 +311,9 @@ class DateRolloverTest {
                 UserPreferences.setCalendarZone(context, mode)
                 MidnightReceiver.refreshNow(context, Intent.ACTION_TIMEZONE_CHANGED) { emptyList() }
                 val alarm = shadowOf(context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).scheduledAlarms.single {
-                    shadowOf(it.operation).savedIntent.action == MidnightReceiver.ACTION_MIDNIGHT_TICK
+                    it.broadcastIntent.action == MidnightReceiver.ACTION_MIDNIGHT_TICK
                 }
-                assertEquals(Instant.parse(expected).toEpochMilli(), alarm.triggerAtTime)
+                assertEquals(Instant.parse(expected).toEpochMilli(), alarm.triggerAtMs)
             }
         } finally {
             TimeZone.setDefault(old)

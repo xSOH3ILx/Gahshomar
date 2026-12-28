@@ -1,6 +1,7 @@
 package com.soh3il.calendar
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,38 +12,33 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
+import com.soh3il.calendar.integrations.rememberCalendarSyncAction
+import com.soh3il.calendar.integrations.rememberContactBirthdays
 import com.soh3il.core.database.Soh3ilDatabase
 import com.soh3il.core.database.preferences.UserPreferences
 import com.soh3il.core.designsystem.theme.Soh3ilTheme
-import com.soh3il.core.designsystem.utils.toPersianDigits
 import com.soh3il.feature.calendar.CalendarScreen
-import com.soh3il.feature.reminder.AddReminderSheet
-import android.content.Intent
-import com.soh3il.feature.settings.SettingsScreen
-import com.soh3il.calendar.integrations.rememberCalendarSyncAction
-import com.soh3il.calendar.integrations.rememberContactBirthdays
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var deviceRevision by androidx.compose.runtime.mutableIntStateOf(0)
 
     private var widgetDestination by mutableStateOf<com.soh3il.calendar.widget.WidgetDestination?>(null)
     private var notificationReminderId by mutableStateOf<Long?>(null)
@@ -144,7 +140,7 @@ class MainActivity : ComponentActivity() {
                 val coroutineScope = rememberCoroutineScope()
                 val snackbarHostState = remember { SnackbarHostState() }
                 var currentTab by rememberSaveable { mutableStateOf(0) } // 0=Calendar, 1=Settings
-                var showAddSheet by rememberSaveable { mutableStateOf(false) }
+                var editor by rememberSaveable { mutableStateOf<EditorTarget?>(null) }
                 val syncCalendar = rememberCalendarSyncAction(
                     context = context,
                     db = db,
@@ -154,34 +150,32 @@ class MainActivity : ComponentActivity() {
                     requestCalendarPermissions.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
                 }
                 var showWidgetPicker by rememberSaveable { mutableStateOf(false) }
-                var editingReminderId by rememberSaveable { mutableStateOf<Long?>(null) }
-                var slotHour by rememberSaveable { mutableStateOf<Int?>(null) }
-                var selectedCalendarJdn by rememberSaveable { mutableStateOf(com.soh3il.core.jalali.JalaliDate.now().toJdn()) }
                 var navigationDateJdn by rememberSaveable { mutableStateOf<Long?>(null) }
                 var reminderSession by rememberSaveable { mutableStateOf(0) }
-                val selectedCalendarDate = com.soh3il.core.jalali.JalaliDate.fromJdn(selectedCalendarJdn)
                 val tabState = rememberSaveableStateHolder()
 
                 val remindersState by db.reminderDao().getAllReminders().collectAsState(initial = null)
                 val reminders = remember(remindersState) { remindersState.orEmpty().map { it.toDomain() } }
-                val editingReminder = reminders.firstOrNull { it.id == editingReminderId }
+                val editingReminder = reminders.firstOrNull { it.id == editor?.id }
                 ResolveReminderEntry(notificationReminderId, reminders.takeIf { remindersState != null }) {
                     widgetDestination = it
                     notificationReminderId = null
                 }
                 com.soh3il.calendar.widget.WidgetNavigationPrompt(
-                    destination = widgetDestination, hasDraft = showAddSheet,
-                    ready = widgetDestination?.reminderId == null || remindersState != null,
+                    destination = widgetDestination, hasDraft = editor != null,
+                    ready = widgetEntryReady(widgetDestination, reminders, db),
                     onCancel = { widgetDestination = null },
                     onProceed = { destination ->
                         reminderSession++
                         currentTab = 0
-                        slotHour = null
-                        selectedCalendarJdn = destination.date.toJdn()
-                        navigationDateJdn = destination.date.toJdn()
                         val target = reminders.firstOrNull { it.id == destination.reminderId }
-                        editingReminderId = target?.id
-                        showAddSheet = destination.add || target != null
+                        editor = when {
+                            destination.add -> EditorTarget.quick()
+                            target != null -> EditorTarget(destination.date.toJdn(), id = target.id)
+                            else -> null
+                        }
+                        navigationDateJdn = editor?.date ?: destination.date.toJdn()
+                        destination.device?.let { coroutineScope.launch { openWidgetDevice(context, destination.date, it) } }
                         if (destination.reminderId != null && target == null) {
                             android.widget.Toast.makeText(context, "این یادآور دیگر در برنامه نیست", android.widget.Toast.LENGTH_SHORT).show()
                         }
@@ -224,16 +218,12 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(openAddReminderTrigger, openTodayTrigger, openConverterTrigger) {
                     if (openAddReminderTrigger) {
                         currentTab = 0
-                        editingReminderId = null
-                        slotHour = null
-                        selectedCalendarJdn = com.soh3il.core.jalali.JalaliDate.now().toJdn()
-                        showAddSheet = true
+                        reminderSession++
+                        editor = EditorTarget(com.soh3il.core.jalali.JalaliDate.now().toJdn())
                         openAddReminderTrigger = false
                     } else if (openTodayTrigger) {
                         currentTab = 0
-                        slotHour = null
-                        selectedCalendarJdn = com.soh3il.core.jalali.JalaliDate.now().toJdn()
-                        navigationDateJdn = selectedCalendarJdn
+                        navigationDateJdn = com.soh3il.core.jalali.JalaliDate.now().toJdn()
                         openTodayTrigger = false
                     } else if (openConverterTrigger) {
                         currentTab = 1
@@ -251,6 +241,15 @@ class MainActivity : ComponentActivity() {
                         tabState.SaveableStateProvider(currentTab) {
                             when (currentTab) {
                                 0 -> CalendarScreen(
+                                    initialMode = remember(context) { UserPreferences.getCalendarMode(context) },
+                                    onModeSelected = {
+                                        if (UserPreferences.setCalendarMode(context, it)) {
+                                            com.soh3il.calendar.widget.CalendarAppWidgetProvider.requestUpdate(context)
+                                        }
+                                    },
+                                    deviceRows = { date, search ->
+                                        com.soh3il.calendar.integrations.deviceRows(date, search, deviceRevision, reminders)
+                                    },
                                     requestedJdn = navigationDateJdn,
                                     onNavigationHandled = { navigationDateJdn = null },
                                     onDisplayedYearChanged = { birthdaySolarYear = it },
@@ -258,34 +257,18 @@ class MainActivity : ComponentActivity() {
                                     additionalOccasions = contactBirthdays,
                                     birthJdn = birthJdn,
                                     onSetBirthDate = { showBirthDatePicker = true },
-                                    onAddAt = { date, hour ->
-                                        selectedCalendarJdn = date.toJdn()
-                                        slotHour = hour
-                                        editingReminderId = null
-                                        showAddSheet = true
+                                    onAllDay = { editor = EditorTarget(it.toJdn(), 540, 1440, true) },
+                                    onAddAt = { date, minute, duration ->
+                                        editor = EditorTarget(date.toJdn(), minute, duration)
                                     },
-                                    onAddReminderClick = { date ->
-                                        slotHour = null
-                                        selectedCalendarJdn = date.toJdn()
-                                        editingReminderId = null
-                                        showAddSheet = true
-                                    },
-                                    onReminderClick = {
-                                        editingReminderId = it.id
-                                        showAddSheet = true
+                                    onAddReminderClick = { editor = EditorTarget(it.toJdn()) },
+                                    onReminderClick = { reminder ->
+                                        val ref = reminder.device
+                                        if (ref != null) openDeviceEntry(context, ref)
+                                        else editor = EditorTarget.forReminder(reminder)
                                     },
                                     onToggleReminderCountdown = { reminder ->
-                                        coroutineScope.launch {
-                                            try {
-                                                withContext(Dispatchers.IO) {
-                                                    ReminderMutations.setCountdown(context, db, reminder.id, !reminder.showCountdown)
-                                                }
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                android.widget.Toast.makeText(context, "تغییر وضعیت شمارش معکوس انجام نشد", android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
+                                        coroutineScope.launch { toggleCountdown(context, db, reminder) }
                                     }
                                 )
                                 1 -> SettingsTab(
@@ -324,21 +307,16 @@ class MainActivity : ComponentActivity() {
                             com.soh3il.calendar.widget.WidgetPinDialog { showWidgetPicker = false }
                         }
 
-                        if (showAddSheet && (editingReminderId == null || editingReminder != null)) {
+                        editor?.takeIf { it.id == null || editingReminder != null }?.let { target ->
                             androidx.compose.runtime.key(reminderSession) {
                                 ReminderEntrySheet(
-                                    selectedDate = selectedCalendarDate,
-                                    slotHour = slotHour,
+                                    target = target,
                                     existingReminder = editingReminder,
                                     context = context,
                                     db = db,
                                     coroutineScope = coroutineScope,
                                     snackbarHostState = snackbarHostState,
-                                    onDismiss = {
-                                        slotHour = null
-                                        showAddSheet = false
-                                        editingReminderId = null
-                                    },
+                                    onDismiss = { editor = null },
                                 )
                             }
                         }
@@ -367,6 +345,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        deviceRevision++
         integrationRefreshVersion++
         recoverMissedAlarms()
         com.soh3il.core.scheduler.LiveIconHelper.updateLiveIcon(this)

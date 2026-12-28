@@ -71,7 +71,12 @@ data class Reminder(
     val isEnabled: Boolean = true,
     val showCountdown: Boolean = false,
     val colorHex: String = "#2563EB",
-    val nextTriggerEpochMillis: Long = 0L
+    val nextTriggerEpochMillis: Long = 0L,
+    val durationMinutes: Int = 0,
+    val allDay: Boolean = false,
+    val location: String = "",
+    // Only populated for read-only projections. Never persisted in the local reminder table.
+    val device: DeviceOccurrence? = null
 )
 
 /**
@@ -109,6 +114,8 @@ data class Occasion(
     val categories: List<String> = emptyList()
 )
 
+enum class CalendarMode { MONTH, DAY, WEEK, AGENDA }
+
 /**
  * Application Theme preference
  */
@@ -118,3 +125,5 @@ enum class AppTheme {
     SYSTEM,
     AMOLED_DARK
 }
+
+data class DeviceOccurrence(val eventId: Long, val begin: Long, val end: Long)

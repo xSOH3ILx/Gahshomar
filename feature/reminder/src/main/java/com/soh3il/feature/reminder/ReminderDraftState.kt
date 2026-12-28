@@ -17,14 +17,17 @@ internal class ReminderDraftState(
     initialDate: JalaliDate,
     existingReminder: Reminder?,
     defaultPreReminderMinutes: Int? = null,
-    initialHour: Int? = null
+    initialHour: Int? = null,
+    initialMinute: Int = 0,
+    initialDuration: Int = 60,
+    initialAllDay: Boolean = false
 ) {
     private val initialPreMinutes = existingReminder?.preReminders?.firstOrNull()?.toMinutes()?.toInt()
     var selectedDate by mutableStateOf(existingReminder?.let { JalaliDate(it.jalaliYear, it.jalaliMonth, it.jalaliDay) } ?: initialDate)
     var title by mutableStateOf(existingReminder?.title ?: "")
     var description by mutableStateOf(existingReminder?.description ?: "")
     var reminderEnabled by mutableStateOf(
-        existingReminder?.isEnabled ?: (initialHour == null || initialDate.toEpochMillis(initialHour) > System.currentTimeMillis())
+        existingReminder?.isEnabled ?: (initialHour == null || initialDate.toEpochMillis(initialHour, initialMinute) > System.currentTimeMillis())
     )
     private var followSlotTime = existingReminder == null && initialHour != null
 
@@ -34,16 +37,40 @@ internal class ReminderDraftState(
     }
 
     fun chooseTime(hour: Int, minute: Int, now: Long = System.currentTimeMillis()) {
+        invalidEnd = false
         selectedHour = hour
         selectedMinute = minute
-        if (followSlotTime) reminderEnabled = selectedDate.toEpochMillis(hour, minute) > now
+        if (followSlotTime) reminderEnabled = selectedDate.toEpochMillis(if (allDay) 9 else hour, if (allDay) 0 else minute) > now
     }
 
     var showCountdown by mutableStateOf(existingReminder?.showCountdown ?: false)
     var selectedHour by mutableIntStateOf(existingReminder?.hour ?: initialHour ?: 9)
-    var selectedMinute by mutableIntStateOf(existingReminder?.minute ?: 0)
+    var selectedMinute by mutableIntStateOf(existingReminder?.minute ?: initialMinute)
+    var invalidEnd by mutableStateOf(false)
+    var allDay by mutableStateOf(existingReminder?.allDay ?: initialAllDay)
+    var location by mutableStateOf(existingReminder?.location.orEmpty())
+    var duration by mutableIntStateOf(existingReminder?.durationMinutes ?: initialDuration)
+    var fullDays by mutableIntStateOf(if (allDay) (duration / 1440).coerceAtLeast(1) else 1)
+    var details by mutableStateOf(false)
+    var additional by mutableStateOf(existingReminder?.preReminders?.drop(1).orEmpty().map { it.toMinutes().toInt() })
+    val startMinutes get() = selectedHour * 60 + selectedMinute
+    val endMinutes get() = ((startMinutes.toLong() + duration) % 1440).toInt()
+    val endDate get() = selectedDate.plusDays(if (allDay) fullDays - 1L else Math.floorDiv(startMinutes.toLong() + duration, 1440L))
+    fun setEnd(date: JalaliDate, minute: Int): Boolean {
+        val days = date.toJdn() - selectedDate.toJdn()
+        val value = if (allDay) (days + 1) * 1440L else days * 1440 + minute - startMinutes
+        invalidEnd = value !in 1..Int.MAX_VALUE.toLong()
+        if (invalidEnd) return false
+        if (allDay) fullDays = (days + 1).toInt() else duration = value.toInt()
+        return true
+    }
+    fun alerts(existing: Reminder?): List<PreReminder> {
+        val first = preRemindersForSave(existing).take(1)
+        return (first + additional.map { PreReminder(it, PreReminderUnit.MINUTES) })
+            .filter { it.toMinutes() > 0 }.distinctBy { it.toMinutes() }
+    }
     var selectedColorHex by mutableStateOf(existingReminder?.colorHex ?: "#2563EB")
-    var showTimePickerDialog by mutableStateOf(false)
+    var editingField by mutableStateOf("")
     var recurrenceType by mutableStateOf(existingReminder?.recurrence?.type ?: RecurrenceType.NONE)
     var recurrenceInterval by mutableIntStateOf(existingReminder?.recurrence?.interval ?: 1)
     var showCustomRecurrenceDialog by mutableStateOf(false)
@@ -89,7 +116,9 @@ internal class ReminderDraftState(
         val Saver = mapSaver<ReminderDraftState>(
             save = {
                 mapOf(
-                    "selectedDate" to it.selectedDate.toJdn(),
+                    "selectedDate" to it.selectedDate.toJdn(), "invalidEnd" to it.invalidEnd,
+                    "allDay" to it.allDay, "duration" to it.duration, "location" to it.location,
+                    "details" to it.details, "fullDays" to it.fullDays, "more" to it.additional.toIntArray(),
                     "title" to it.title,
                     "description" to it.description,
                     "reminderEnabled" to it.reminderEnabled,
@@ -98,7 +127,7 @@ internal class ReminderDraftState(
                     "selectedHour" to it.selectedHour,
                     "selectedMinute" to it.selectedMinute,
                     "selectedColorHex" to it.selectedColorHex,
-                    "showTimePickerDialog" to it.showTimePickerDialog,
+                    "editingField" to it.editingField,
                     "recurrenceType" to it.recurrenceType.name,
                     "recurrenceInterval" to it.recurrenceInterval,
                     "showCustomRecurrenceDialog" to it.showCustomRecurrenceDialog,
@@ -118,6 +147,13 @@ internal class ReminderDraftState(
                     null
                 ).apply {
                     selectedDate = JalaliDate.fromJdn((values["selectedDate"] as? Long) ?: JalaliDate.now().toJdn())
+                    invalidEnd = values["invalidEnd"] as? Boolean ?: false
+                    allDay = values["allDay"] as? Boolean ?: false
+                    duration = values["duration"] as? Int ?: 0
+                    fullDays = values["fullDays"] as? Int ?: 1
+                    location = values["location"] as? String ?: ""
+                    details = values["details"] as? Boolean ?: false
+                    additional = (values["more"] as? IntArray)?.toList().orEmpty()
                     title = values["title"] as? String ?: ""
                     description = values["description"] as? String ?: ""
                     reminderEnabled = values["reminderEnabled"] as? Boolean ?: true
@@ -126,7 +162,7 @@ internal class ReminderDraftState(
                     selectedHour = values["selectedHour"] as? Int ?: 9
                     selectedMinute = values["selectedMinute"] as? Int ?: 0
                     selectedColorHex = values["selectedColorHex"] as? String ?: "#2563EB"
-                    showTimePickerDialog = values["showTimePickerDialog"] as? Boolean ?: false
+                    editingField = values["editingField"] as? String ?: ""
                     recurrenceType = (values["recurrenceType"] as? String)
                         ?.let { runCatching { RecurrenceType.valueOf(it) }.getOrNull() } ?: RecurrenceType.NONE
                     recurrenceInterval = values["recurrenceInterval"] as? Int ?: 1

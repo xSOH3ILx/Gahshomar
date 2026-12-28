@@ -64,7 +64,7 @@ fun ReminderTimeCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "زمان یادآوری:",
+                        text = "زمان شروع",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

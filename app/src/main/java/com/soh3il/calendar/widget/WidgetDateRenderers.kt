@@ -1,19 +1,17 @@
 package com.soh3il.calendar.widget
 
-import androidx.core.graphics.toColorInt
 import android.content.Context
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import android.util.TypedValue
+import androidx.core.graphics.toColorInt
 import com.soh3il.calendar.R
 import com.soh3il.core.designsystem.utils.toPersianDigits
-import com.soh3il.core.jalali.CalendarOccurrences
 import com.soh3il.core.jalali.DateConverter
-import com.soh3il.core.jalali.JalaliDate
 import com.soh3il.core.jalali.IranianHolidays
+import com.soh3il.core.jalali.JalaliDate
 import kotlin.math.roundToInt
-import androidx.core.content.res.ResourcesCompat
 
 internal object WidgetDateRenderers {
     fun compact(context: Context, id: Int, data: WidgetSnapshot, size: SizeF, options: WidgetOptions): RemoteViews {
@@ -22,7 +20,7 @@ internal object WidgetDateRenderers {
         val isHolidayToday = data.today.dayOfWeek == 7 || occasionsToday.any { it.isHoliday }
         val pillBg = if (isHolidayToday) colors.holidayContainer else colors.accentContainer
         val pillInk = if (isHolidayToday) colors.onHolidayContainer else colors.onAccentContainer
-        val todayCount = if (options.showReminders) data.occurrences(data.today, 1).count { it.epochMillis >= data.now } else 0
+        val todayCount = if (options.showReminders) data.occurrences(data.today, 1).count { it.upcoming(data.now) } else 0
 
         val innerWidthDp = (size.width - 24f).coerceAtLeast(48f)
         val daySizeDesired = if (size.height < 110f) 24f else 30f
@@ -101,11 +99,11 @@ internal object WidgetDateRenderers {
             WidgetSurface.text(this, R.id.widget_occasion, occasionText, occasionColor, 11.5f, options)
             setViewVisibility(R.id.widget_occasion, if (options.showOccasions && size.height >= 135) View.VISIBLE else View.GONE)
 
-            val next = data.nextToday()
-            val summary = next?.let {
-                val title = if (options.hideTitles) "یادآور بعدی" else it.reminder.title
-                "$title، ساعت ${time(it.reminder.hour, it.reminder.minute)}"
-            } ?: "یادآور دیگری برای امروز ندارید"
+            val next = if (options.showReminders) data.nextToday() else null
+            setOnClickPendingIntent(R.id.widget_reminders_summary, next?.let {
+                WidgetNavigation.pending(context, id, it.destination())
+            })
+            val summary = next?.label(options) ?: "یادآور دیگری برای امروز ندارید"
             WidgetSurface.text(this, R.id.widget_reminders_summary, summary, colors.text, 11.5f, options)
             setViewVisibility(R.id.widget_reminders_summary, if (options.showReminders) View.VISIBLE else View.GONE)
             setContentDescription(R.id.widget_root, WidgetSurface.fullDate(data.today) + if (options.showReminders) "، $summary" else "")
@@ -125,9 +123,11 @@ internal object WidgetDateRenderers {
         val rows = (first.dayOfWeek - 1 + first.daysInMonth + 6) / 7
         val warning = !IranianHolidays.hasOfficialLunarHolidays(first.year)
         val gridHeight = size.height - 80 - if (warning) 32 else 0
-        val interactive = size.width - 20 >= 7 * 48 && gridHeight >= rows * 48
+        val numbers = options.weekNumbers && size.width >= 390f && gridHeight / rows >= 30f
+        val gridWidth = size.width - 20 - if (numbers) 34 else 0
+        val interactive = gridWidth >= 7 * 48 && gridHeight >= rows * 48
         val showAdd = size.width >= 300f
-        val showEventLabels = options.showReminders && !options.hideTitles &&
+        val showEventLabels = !options.simpleMonth && options.showReminders && !options.hideTitles &&
             size.width >= 320f && gridHeight / rows >= 44f
         val titleText = if (isCurrentMonth) {
             "${month.monthNameFa} ${month.year.toPersianDigits()}"
@@ -178,8 +178,17 @@ internal object WidgetDateRenderers {
                     WidgetNavigation.pending(context, id, WidgetDestination(data.today, add = true)),
                 )
             }
-            val colWidthDp = ((size.width - 20f) / 7f).coerceAtLeast(24f)
-            val weekdaySp = WidgetSurface.fitText(context, "پ", colWidthDp, 20f, 12.5f * options.textScale, bold = true, minSp = 9f)
+            val colWidthDp = (gridWidth / 7f).coerceAtLeast(24f)
+            setViewVisibility(R.id.month_week_label, if (numbers) View.VISIBLE else View.GONE)
+            val yearStart = JalaliDate(first.year, 1, 1)
+            val firstWeek = ((first.toJdn() - yearStart.toJdn() + yearStart.dayOfWeek - 1) / 7 + 1).toInt()
+            val weekPadding = if (numbers) (34 * context.resources.displayMetrics.density).roundToInt() else 0
+            setViewPadding(R.id.month_touch_grid, 0, 0, weekPadding, 0)
+            if (numbers) WidgetSurface.fittedText(
+                context, this, R.id.month_week_label, "هفته", colors.secondary, 34f, 20f, 11f, options
+            )
+            val weekdaySp = WidgetSurface.fitText(context, "پ", colWidthDp, 20f,
+                12.5f * options.textScale, bold = true, minSp = 9f)
             for (index in 0..6) {
                 setTextColor(WidgetViewIds.weekdays[index], if (index == 6) colors.holiday else colors.secondary)
                 setTextViewTextSize(WidgetViewIds.weekdays[index], TypedValue.COMPLEX_UNIT_SP, weekdaySp)
@@ -194,6 +203,8 @@ internal object WidgetDateRenderers {
                 widthPx = bitmapWidth,
                 heightPx = bitmapHeight,
                 rows = rows,
+                firstWeek = firstWeek,
+                weekWidthPx = if (numbers) bitmapWidth * 34f / (size.width - 20) else 0f,
                 cells = List(rows * 7) { index ->
                     val date = first.plusDays((index - (first.dayOfWeek - 1)).toLong())
                     val inMonth = date.year == month.year && date.month == month.month
@@ -227,104 +238,19 @@ internal object WidgetDateRenderers {
                     val overlay = WidgetViewIds.monthCells[row * 7 + column]
                     val inMonth = date.year == month.year && date.month == month.month
                     val holiday = inMonth && (date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday })
-                    setContentDescription(
-                        overlay,
-                        if (inMonth) description(date, data.today, holiday, counts[date] ?: 0)
-                        else WidgetSurface.fullDate(date),
-                    )
-                    setOnClickPendingIntent(overlay, WidgetNavigation.pending(context, id, WidgetDestination(date)))
+                    val event = eventsByDate[date]?.firstOrNull()?.takeIf { showEventLabels && inMonth }
+                    val destination = event?.destination() ?: WidgetDestination(date)
+                    val hint = buildList {
+                        add(if (inMonth) description(date, data.today, holiday, counts[date] ?: 0) else WidgetSurface.fullDate(date))
+                        if (numbers) add("هفتهٔ ${(firstWeek + row).toPersianDigits()}")
+                        if (event != null) add(event.label(options))
+                    }
+                    setContentDescription(overlay, hint.joinToString("، "))
+                    setOnClickPendingIntent(overlay, WidgetNavigation.pending(context, id, destination))
                 }
             }
         }
     }
-
-    fun week(context: Context, id: Int, data: WidgetSnapshot, size: SizeF, options: WidgetOptions): RemoteViews {
-        val colors = WidgetSurface.palette(context, options)
-        val first = CalendarOccurrences.weekStart(data.today)
-        val last = first.plusDays(6)
-        val counts = if (options.showReminders) data.occurrences(first, 7).groupingBy { it.date }.eachCount() else emptyMap()
-        val warning = (0..6).any { !IranianHolidays.hasOfficialLunarHolidays(first.plusDays(it.toLong()).year) }
-        val weekdayRowHeight = 22
-        val gridHeight = size.height - 60 - weekdayRowHeight - if (warning) 32 else 0
-        val interactive = size.width - 20 >= 7 * 48 && gridHeight >= 48
-        val weekLabel = if (first.month == last.month) {
-            "هفتهٔ ${first.day.toPersianDigits()} تا ${last.day.toPersianDigits()} ${last.monthNameFa}"
-        } else {
-            "هفتهٔ ${first.monthNameFa} - ${last.monthNameFa}"
-        }
-
-        return RemoteViews(context.packageName, R.layout.widget_calendar_week).apply {
-            WidgetSurface.apply(context, this, size, options)
-            WidgetSurface.fittedText(
-                context, this, R.id.week_warning, if ((0..6).any { first.plusDays(it.toLong()).year == 1407 }) "تعطیلات قمری برآوردی است" else "تعطیلات قمری این هفته کامل نیست",
-                colors.holiday, size.width - 20, 24f, 11f, options, minSp = 11f,
-            )
-            setViewVisibility(R.id.week_warning, if (warning) View.VISIBLE else View.GONE)
-            WidgetSurface.fittedText(
-                context, this, R.id.week_title, weekLabel, colors.text,
-                (size.width - 124f).coerceAtLeast(72f), 40f, 15f, options, bold = true, minSp = 10.5f,
-            )
-            WidgetSurface.configure(context, this, id, colors, bgViewId = R.id.widget_configure_bg)
-            WidgetSurface.tint(this, R.id.week_add_bg, colors.surfaceContainerHigh)
-            WidgetSurface.tint(this, R.id.widget_add, colors.accent)
-            setOnClickPendingIntent(R.id.widget_add, WidgetNavigation.pending(context, id, WidgetDestination(data.today, add = true)))
-            setOnClickPendingIntent(R.id.week_widget_root, WidgetNavigation.pending(context, id, WidgetDestination(data.today)))
-            val colWidthDp = ((size.width - 20f) / 7f).coerceAtLeast(24f)
-            val fullWeekdaySp = WidgetSurface.fitText(context, "چهارشنبه", colWidthDp, 22f, 12f * options.textScale, bold = true, minSp = 4f)
-            val useFullWeekdays = fullWeekdaySp >= 11f
-            val weekdaySp = if (useFullWeekdays) {
-                fullWeekdaySp
-            } else {
-                WidgetSurface.fitText(context, "پ", colWidthDp, 22f, 12f * options.textScale, bold = true, minSp = 8.5f)
-            }
-            for (index in 0..6) {
-                val date = first.plusDays(index.toLong())
-                val label = if (useFullWeekdays) date.dayOfWeekNameFa else date.dayOfWeekNameFa.first().toString()
-                setTextViewText(WidgetViewIds.weekWeekdays[index], label)
-                setTextColor(WidgetViewIds.weekWeekdays[index], if (index == 6) colors.holiday else colors.secondary)
-                setTextViewTextSize(WidgetViewIds.weekWeekdays[index], TypedValue.COMPLEX_UNIT_SP, weekdaySp)
-            }
-            val density = context.resources.displayMetrics.density
-            val (bitmapWidth, bitmapHeight) = boundedBitmapSize(
-                ((size.width - 20) * density).roundToInt(),
-                (gridHeight * density).roundToInt()
-            )
-            val bitmap = MonthGridPainter.render(
-                context = context,
-                widthPx = bitmapWidth,
-                heightPx = bitmapHeight,
-                rows = 1,
-                cells = (0..6).map { offset ->
-                    val date = first.plusDays(offset.toLong())
-                    MonthCell(
-                        day = date.day,
-                        isToday = date == data.today,
-                        isHoliday = date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday },
-                        hasReminder = (counts[date] ?: 0) > 0,
-                    )
-                },
-                colors = colors,
-                textScale = options.textScale,
-            )
-            setImageViewBitmap(WidgetViewIds.weekGridCanvas, bitmap)
-            setViewVisibility(R.id.week_cells, if (interactive) View.VISIBLE else View.GONE)
-            if (interactive) {
-                WidgetViewIds.weekCells.forEachIndexed { index, overlay ->
-                    val date = first.plusDays(index.toLong())
-                    val holiday = date.dayOfWeek == 7 || data.occasions(date).any { it.isHoliday }
-                    setContentDescription(overlay, description(date, data.today, holiday, counts[date] ?: 0))
-                    setOnClickPendingIntent(overlay, WidgetNavigation.pending(context, id, WidgetDestination(date)))
-                }
-            } else {
-                WidgetViewIds.weekCells.forEach { overlay ->
-                    setContentDescription(overlay, "")
-                    setOnClickPendingIntent(overlay, null)
-                }
-            }
-        }
-    }
-
-    fun time(hour: Int, minute: Int): String = "\u200E${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}".toPersianDigits()
 
     private fun gregorianMonthRange(first: JalaliDate, last: JalaliDate): String {
         val firstGregorian = DateConverter.fromJalali(first.year, first.month, first.day).gregorian
@@ -343,7 +269,7 @@ internal object WidgetDateRenderers {
     private fun parseWidgetColor(value: String): Int? =
         runCatching { value.toColorInt() }.getOrNull()
 
-    private fun description(date: JalaliDate, today: JalaliDate, holiday: Boolean, count: Int): String = buildList {
+    internal fun description(date: JalaliDate, today: JalaliDate, holiday: Boolean, count: Int): String = buildList {
         add(WidgetSurface.fullDate(date))
         if (date == today) add("امروز")
         if (holiday) add("تعطیل")
